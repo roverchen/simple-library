@@ -4339,14 +4339,16 @@ class Handler(SimpleHTTPRequestHandler):
         if member_type not in ("student", "teacher"):
             raise ApiError(400, "memberType must be student or teacher")
 
-        # 權限：共用管理員/admin/root 全允許；個別帳號僅能在替自己借還書時使用（不需 can_loan）
+        # 權限：共用管理員/admin/root 全允許；具「借還書」權限者可替他人辦理；
+        # 個別帳號至少可替自己借還書（不需 can_loan）
         _actor = None
         if token:
             _actor = conn.execute(
-                "SELECT s.user_id, u.name, u.username, u.role FROM sessions s "
+                "SELECT s.user_id, u.name, u.username, u.role, u.can_loan FROM sessions s "
                 "LEFT JOIN users u ON u.id = s.user_id WHERE s.token = ?", (token,)
             ).fetchone()
         _privileged = (_actor is None) or (_actor and _actor["user_id"] is None) or (_actor and (_actor["role"] or "") in ("admin", "root"))
+        _has_loan_perm = bool(_actor and _actor["can_loan"])
         _self_action = False
         if _actor and _actor["user_id"] is not None and not _privileged:
             _aname = (_actor["name"] or _actor["username"] or "").strip()
@@ -4354,7 +4356,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _self_action = True
             elif action == "還書" and (not user_name or user_name == _aname):
                 _self_action = True
-        if not (_privileged or _self_action):
+        if not (_privileged or _has_loan_perm or _self_action):
             raise ApiError(403, "此帳號僅能為自己借還書／預約，或需開通「借還書」功能")
 
         # 借閱權限依規格綁定登入者：學生只能借自己；老師可借自己或協助學生，
@@ -4717,18 +4719,20 @@ class Handler(SimpleHTTPRequestHandler):
         if member_type not in ("student", "teacher"):
             raise ApiError(400, "memberType must be student or teacher")
 
-        # 權限：共用管理員/admin/root 全允許；個別帳號僅能在替自己預約時使用（不需 can_loan）
+        # 權限：共用管理員/admin/root 全允許；具「借還書」權限者可替他人預約；
+        # 個別帳號至少可替自己預約（不需 can_loan）
         _actor = conn.execute(
-            "SELECT s.user_id, u.name, u.username, u.role FROM sessions s "
+            "SELECT s.user_id, u.name, u.username, u.role, u.can_loan FROM sessions s "
             "LEFT JOIN users u ON u.id = s.user_id WHERE s.token = ?", (token,),
         ).fetchone() if token else None
         _privileged = (_actor is None) or (_actor and _actor["user_id"] is None) or (_actor and (_actor["role"] or "") in ("admin", "root"))
+        _has_loan_perm = bool(_actor and _actor["can_loan"])
         _self = False
         if _actor and _actor["user_id"] is not None and not _privileged:
             _aname = (_actor["name"] or _actor["username"] or "").strip()
             if user_name == _aname:
                 _self = True
-        if not (_privileged or _self):
+        if not (_privileged or _has_loan_perm or _self):
             raise ApiError(403, "此帳號僅能為自己預約，或需開通「借還書」功能")
 
         expires_days = int(get_setting(conn, "loan_days_teacher" if member_type == "teacher" else "loan_days_student", "7"))

@@ -338,7 +338,7 @@
 
     <div id="loanPage" class="page">
         <div class="input-group">
-            <input type="text" id="loanMemberInput" placeholder="👤 輸入成員姓名／帳號／Email" autocomplete="off" oninput="onLoanMemberInput(this.value)">
+            <input type="text" id="loanMemberInput" placeholder="👤 輸入成員姓名／帳號／Email（留空＝以登入者本人）" autocomplete="off" oninput="onLoanMemberInput(this.value)">
             <div id="loanMemberInfo" style="color:#666; font-size:0.9rem; margin-top:4px;"></div>
         </div>
         <div class="input-group">
@@ -350,7 +350,7 @@
                 </select>
                 <input type="text" id="loanBarcodeInput" placeholder="條碼槍掃描或手動輸入條碼後按 Enter" autocomplete="off">
             </div>
-            <small style="color:#666;">條碼槍可連續掃描，掃完自動清空並準備下一本。選「📌 預約」時掃描只會建立預約；否則掃描會直接借書／還書。不使用條碼槍時請改用下方相機按鈕。</small>
+            <small style="color:#666;">條碼槍可連續掃描，掃完自動清空並準備下一本。選「📌 預約」時掃描只會建立預約；否則掃描會直接借書／還書。借書／預約若未指定成員，會自動以登入者本人辦理。不使用條碼槍時請改用下方相機按鈕。</small>
         </div>
         <div id="loanActionGrid" class="action-grid">
             <button onclick="startLoanScan()" class="btn-main btn-borrow" style="grid-column: span 2;">📷 開啟相機</button>
@@ -2871,6 +2871,34 @@
         return currentLoanMember;
     }
 
+    // 更新借閱人資訊列
+    function renderLoanMemberInfo(m) {
+        const infoEl = document.getElementById('loanMemberInfo');
+        if (!infoEl || !m) return;
+        infoEl.textContent = `✅ 已選擇：${m.userName}（${m.className || '未分班'}，${m.memberType === 'teacher' ? '老師' : '學生'}）`;
+    }
+
+    // 掃描時取得借閱人：已選成員優先；若借閱人欄位為空，自動帶入登入者本人。
+    // 若使用者已輸入內容但尚在比對，短暫等待比對結果，避免誤用本人。
+    async function resolveScanLoanMember() {
+        if (currentLoanMember && currentLoanMember.userName) return currentLoanMember;
+        const inputEl = document.getElementById('loanMemberInput');
+        const typed = inputEl ? inputEl.value.trim() : '';
+        if (typed) {
+            for (let i = 0; i < 8 && !currentLoanMember; i++) {
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            if (currentLoanMember && currentLoanMember.userName) {
+                renderLoanMemberInfo(currentLoanMember);
+                return currentLoanMember;
+            }
+            return null; // 有輸入但比對不到，交由呼叫端提示，避免借錯人
+        }
+        const m = await ensureCurrentLoanMember();
+        if (m) renderLoanMemberInfo(m);
+        return m;
+    }
+
     async function openBarcodeModal(barcode, title, status, loanedTo, loanClass) {
         const modal = document.getElementById('barcodeModal');
         const titleEl = document.getElementById('barcodeModalTitle');
@@ -3517,18 +3545,17 @@
         if (classes.length) sel.value = classes[0];
     }
 
-    function startLoanScan() {
+    async function startLoanScan() {
         const mode = (document.getElementById('gunMode') || {}).value || 'borrow';
-        if (mode === 'borrow' && !currentLoanMember) {
-            alert("⚠️ 請先選擇借閱人！");
-            return;
-        }
-        if (mode === 'reserve' && !currentLoanMember) {
-            alert("⚠️ 請先選擇成員！");
-            return;
-        }
-        if (mode === 'return') {
-            // 還書不需選成員，直接進入掃描
+        // 借書／預約：未指定成員時自動帶入登入者本人
+        if (mode === 'borrow' || mode === 'reserve') {
+            const m = await resolveScanLoanMember();
+            if (!m || !m.userName) {
+                alert(mode === 'reserve'
+                    ? "⚠️ 請先選擇要預約的成員！"
+                    : "⚠️ 請先選擇借閱人（清空欄位則以登入者本人借閱）！");
+                return;
+            }
         }
         setMode(mode);
     }
@@ -3720,9 +3747,10 @@
         }
         if (!(code.startsWith('borrow:') || code.startsWith('return:') || code.startsWith('reserve:') || code.startsWith('member:')) && isDuplicateScan(barcode)) return;
         
-        // 借書模式：必須先選會員，再掃書籍條碼
+        // 借書模式：已選成員優先；若未選成員，自動以登入者本人借書
         if (mode === 'borrow') {
-            if (!currentLoanMember) {
+            const m = await resolveScanLoanMember();
+            if (!m || !m.userName) {
                 showScanStatus('⚠️ 請先選擇借閱人！', 'err');
                 recordScanResult('借書', barcode, '', '請先選擇借閱人', false);
                 return;
@@ -3851,6 +3879,17 @@
             // 預約模式：掃描或輸入後只建立預約，不會誤觸借書／還書
             await reserveBook(barcode);
             return;
+        }
+
+        // 借書若尚未指定成員，自動以登入者本人借書
+        if (mode === 'borrow' && (!currentLoanMember || !currentLoanMember.userName)) {
+            await resolveScanLoanMember();
+            if (!currentLoanMember || !currentLoanMember.userName) {
+                const msg = '請先選擇借閱人';
+                showScanStatus(`⚠️ ${msg}`, 'err');
+                recordScanResult('借書', barcode, '', msg, false);
+                return;
+            }
         }
 
         const action = mode === 'borrow' ? '借書' : '還書';
@@ -4747,7 +4786,11 @@
             recordScanResult('預約', '', '', '請先輸入或掃描欲預約的條碼', false);
             return false;
         }
-        if (!currentLoanMember) {
+        if (!currentLoanMember || !currentLoanMember.userName) {
+            // 未指定成員時，自動以登入者本人預約
+            await resolveScanLoanMember();
+        }
+        if (!currentLoanMember || !currentLoanMember.userName) {
             alert('❌ 請先選擇成員');
             recordScanResult('預約', barcode, '', '請先選擇成員', false);
             return false;
