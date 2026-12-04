@@ -261,6 +261,8 @@
             color: #889;
             margin-top: 8px;
         }
+        .btn-export-fmt{background:#607d8b;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:background .15s,filter .15s;}
+        .btn-export-fmt:hover{background:#455a64;}
     </style>
 </head>
 <body>
@@ -326,9 +328,9 @@
             <small style="color:#666;">輸入關鍵字或選擇出版社即自動查詢；支援直接掃描 ISBN 條碼；相同 ISBN（或書名）的多本實體書會自動彙整。</small>
             <div id="queryExportRow" style="display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap;">
                 <span style="color:#555; font-size:0.9rem;">匯出本查詢結果：</span>
-                <button onclick="downloadReport(booksExportQS('/api/export/books'),'pdf')" style="padding:5px 12px; background:#607d8b; color:white; border:none; border-radius:4px;">PDF</button>
-                <button onclick="downloadReport(booksExportQS('/api/export/books'),'xlsx')" style="padding:5px 12px; background:#607d8b; color:white; border:none; border-radius:4px;">xlsx</button>
-                <button onclick="downloadReport(booksExportQS('/api/export/books'),'csv')" style="padding:5px 12px; background:#607d8b; color:white; border:none; border-radius:4px;">CSV</button>
+                <button class="btn-export-fmt" onclick="downloadReport(booksExportQS('/api/export/books'),'pdf')" style="padding:5px 12px;">PDF</button>
+                <button class="btn-export-fmt" onclick="downloadReport(booksExportQS('/api/export/books'),'xlsx')" style="padding:5px 12px;">xlsx</button>
+                <button class="btn-export-fmt" onclick="downloadReport(booksExportQS('/api/export/books'),'csv')" style="padding:5px 12px;">CSV</button>
             </div>
         </div>
         <div id="queryStats" class="query-stats" style="display:none;"></div>
@@ -514,43 +516,49 @@
         </div>
         <hr>
         <div class="input-group">
-            <label>💾 資料備份與匯出</label>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button onclick="exportBackup()" style="flex:1; min-width:130px; background:var(--primary); color:white; padding:10px; border:none; border-radius:5px;">⬇️ 匯出完整備份</button>
-                <button onclick="runManualBackup()" style="flex:1; min-width:130px; background:var(--secondary); color:white; padding:10px; border:none; border-radius:5px;">💾 手動執行自動備份</button>
-                <button onclick="document.getElementById('backupFileInput').click()" style="flex:1; min-width:130px; background:var(--warning); color:white; padding:10px; border:none; border-radius:5px;">⬆️ 匯入備份</button>
-                <button onclick="exportLoanCSV()" style="flex:1; min-width:130px; background:var(--secondary); color:white; padding:10px; border:none; border-radius:5px;">📊 匯出借閱紀錄 CSV</button>
+            <label>💾 備份與還原</label>
+            <small style="color:#666; line-height:1.7; display:block; margin-bottom:12px;">
+                ⚠️ 資料儲存在本機後端資料庫（<code>data/library.db</code>），請定期備份並另存至隨身碟或雲端硬碟。匯入完整備份會覆蓋目前資料（管理密碼不會被覆蓋）。
+            </small>
+
+            <div style="padding:12px; border:1px solid #e3e7eb; border-radius:8px; background:#fafbfc; margin-bottom:12px;">
+                <div style="font-weight:600; margin-bottom:8px;">完整備份（JSON）</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button onclick="exportBackup()" style="flex:1; min-width:150px; background:var(--primary); color:white; padding:10px; border:none; border-radius:5px;">⬇️ 匯出完整備份</button>
+                    <button onclick="document.getElementById('backupFileInput').click()" style="flex:1; min-width:150px; background:var(--warning); color:white; padding:10px; border:none; border-radius:5px;">⬆️ 匯入完整備份</button>
+                </div>
+                <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;" onchange="importBackup(this)">
+                <small style="color:#666; line-height:1.7; display:block; margin-top:8px;">適合整套搬移或還原。包含書籍、成員、借閱紀錄等資料。</small>
             </div>
-            <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;" onchange="importBackup(this)">
-            <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #ccc;">
-                <small style="color:#555;">規格書三份簡易備份：可分別下載使用者、圖書、已借出清單；還原時選取三份 CSV 後匯入。</small><br>
-                <button onclick="downloadManualBackup('members')" style="padding:8px; margin-top:6px;">⬇️ 使用者清單</button>
-                <button onclick="downloadManualBackup('books')" style="padding:8px; margin-top:6px;">⬇️ 圖書清單</button>
-                <button onclick="downloadManualBackup('checked-out')" style="padding:8px; margin-top:6px;">⬇️ 已借出清單</button>
-                <button onclick="document.getElementById('manualBackupInput').click()" style="padding:8px; margin-top:6px; background:var(--warning); color:white; border:0; border-radius:5px;">⬆️ 選取三份 CSV 還原</button>
+
+            <div style="padding:12px; border:1px solid #e3e7eb; border-radius:8px; background:#fafbfc; margin-bottom:12px;">
+                <div style="font-weight:600; margin-bottom:8px;">自動備份</div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <span>備份目錄：</span>
+                    <input type="text" id="backupDir" placeholder="data/backups（可為網路磁碟路徑）" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:240px; flex:1;">
+                    <span>備份時間：</span>
+                    <input type="time" id="backupTime" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:120px;">
+                    <button onclick="saveBackupSettings()" style="background:var(--primary); color:white; padding:8px 14px; border:none; border-radius:5px;">💾 儲存設定</button>
+                    <button onclick="runManualBackup()" style="background:var(--secondary); color:white; padding:8px 14px; border:none; border-radius:5px;">💾 立即備份到目錄</button>
+                </div>
+                <div id="backupSettingsDisplay" style="margin-top:6px; font-size:0.92rem; color:#333;"></div>
+                <small style="color:#666; line-height:1.7; display:block; margin-top:8px;">
+                    系統會於每日設定時間自動備份到指定目錄（可為 NAS／雲端磁碟掛載點）。僅保留最近 10 份，較舊者自動刪除。
+                </small>
+            </div>
+
+            <div style="padding:12px; border:1px solid #e3e7eb; border-radius:8px; background:#fafbfc;">
+                <div style="font-weight:600; margin-bottom:8px;">CSV 匯出／還原</div>
+                <small style="color:#555; line-height:1.7; display:block; margin-bottom:8px;">規格書三份簡易備份：可分別下載使用者、圖書、已借未還清單；還原時選取三份 CSV 後匯入。</small>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button onclick="downloadManualBackup('members')" style="padding:8px 10px;">⬇️ 使用者清單 CSV</button>
+                    <button onclick="downloadManualBackup('books')" style="padding:8px 10px;">⬇️ 圖書清單 CSV</button>
+                    <button onclick="downloadManualBackup('checked-out')" style="padding:8px 10px;">⬇️ 已借未還清單 CSV</button>
+                    <button onclick="document.getElementById('manualBackupInput').click()" style="padding:8px 10px; background:var(--warning); color:white; border:0; border-radius:5px;">⬆️ 選取三份 CSV 還原</button>
+                    <button onclick="exportLoanCSV()" style="padding:8px 10px; background:var(--secondary); color:white; border:none; border-radius:5px;">📊 匯出借閱紀錄 CSV</button>
+                </div>
                 <input type="file" id="manualBackupInput" accept=".csv,text/csv" multiple style="display:none;" onchange="importManualBackup(this)">
             </div>
-            <small style="color:#666; line-height:1.7;">
-                ⚠️ 資料儲存在本機後端資料庫（data/library.db），不再只存在瀏覽器中。
-                仍請定期匯出備份並另存至隨身碟或雲端硬碟，以防硬碟損壞。<br>
-                匯入備份會覆蓋目前所有資料（管理密碼不會被覆蓋）。
-            </small>
-        </div>
-        <hr>
-        <div class="input-group">
-            <label>⏰ 自動備份設定（3.1）</label>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <span>備份目錄：</span>
-                <input type="text" id="backupDir" placeholder="data/backups（可為網路磁碟路徑）" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:240px;">
-                <span>備份時間：</span>
-                <input type="time" id="backupTime" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:110px;">
-                <button onclick="saveBackupSettings()" style="background:var(--primary); color:white; padding:8px 14px; border:none; border-radius:5px;">💾 儲存備份設定</button>
-            </div>
-            <div id="backupSettingsDisplay" style="margin-top:6px; font-size:0.92rem; color:#333;"></div>
-            <small style="color:#666; line-height:1.7;">
-                系統會於每日設定時間自動執行備份，備份檔儲存於指定目錄（可為 NAS／雲端磁碟掛載點，即實現「雲端備份」）。
-                僅保留最近 10 份備份，較舊者會自動刪除。
-            </small>
         </div>
         <hr>
         <div class="input-group">
@@ -650,31 +658,14 @@
 
         <div id="reportTabs" class="no-print"></div>
 
-        <div id="queryHistorySection" style="margin-top:20px;">
-        <hr style="margin:22px 0; border:none; border-top:1px solid #e0e0e0;">
-        <h3>📖 借還紀錄明細（已歸還歷史紀錄）</h3>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-            <select id="queryHistoryClass" onchange="populateQueryHistoryMembers()" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:130px;"></select>
-            <select id="queryHistoryMember" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:130px;"></select>
-            <input type="text" id="queryHistoryYear" placeholder="學年 (如: 115)" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:130px;">
-            <input type="date" id="queryHistoryDateFrom" style="padding:8px; border-radius:5px; border:1px solid #ccc;" title="起始日期">
-            <input type="date" id="queryHistoryDateTo" style="padding:8px; border-radius:5px; border:1px solid #ccc;" title="結束日期">
-            <button onclick="runHistoryQuery()" style="padding:10px; background:var(--primary); color:white; border:none; border-radius:5px;">📖 查詢紀錄</button>
-            <button onclick="downloadQueryHistoryReport('pdf')" style="padding:10px; background:#607d8b; color:white; border:none; border-radius:5px;">⬇️ 明細 PDF</button>
-            <button onclick="downloadQueryHistoryReport('xlsx')" style="padding:10px; background:#607d8b; color:white; border:none; border-radius:5px;">⬇️ xlsx</button>
-            <button onclick="downloadQueryHistoryReport('csv')" style="padding:10px; background:#607d8b; color:white; border:none; border-radius:5px;">⬇️ CSV</button>
-        </div>
-        <div id="queryHistorySummary" style="color:#666; margin-bottom:6px;"></div>
-        <table>
-            <thead><tr><th>時間</th><th>書名</th><th>財產編號</th><th>動作</th></tr></thead>
-            <tbody id="queryHistoryBody"><tr><td colspan="4" style="color:#666;">請選擇班級與姓名後查詢</td></tr></tbody>
-        </table>
-        </div>
-
         <div id="logReportSection">
             <h3>📊 借閱歷史紀錄</h3>
             <div id="logFilterRow" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
-                <input type="text" id="logTeacherFilter" placeholder="姓名 (留空為全部)" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:140px;">
+                <select id="logClassFilter" onchange="populateLogMemberOptions()" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:130px;">
+                    <option value="">全部班級</option>
+                </select>
+                <input type="text" id="logTeacherFilter" list="logMemberOptions" placeholder="姓名 (留空為全部)" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:140px;">
+                <datalist id="logMemberOptions"></datalist>
                 <input type="text" id="logYearFilter" placeholder="年度 (如: 2026)" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:110px;">
                 <input type="text" id="logSchoolYearFilter" placeholder="學年 (如: 115)" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:120px;">
                 <span style="display:inline-flex; align-items:center; gap:6px; color:#555; font-size:0.9rem;">起迄
@@ -684,16 +675,17 @@
                 </span>
                 <button onclick="renderReportTable()" style="padding:8px 12px; background:var(--secondary); color:white; border:none; border-radius:5px;">🔍 查詢</button>
             </div>
+            <div id="logSummary" style="color:#666; margin-bottom:8px;"></div>
             <table>
-                <thead><tr><th>時間</th><th>姓名</th><th>書名</th><th>動作</th></tr></thead>
+                <thead><tr><th>時間</th><th>班級</th><th>姓名</th><th>書名</th><th>財產編號</th><th>動作</th></tr></thead>
                 <tbody id="reportTableBody"></tbody>
             </table>
             <div id="reportPager" class="no-print"></div>
             <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;">
                 <span style="color:#555; font-size:0.9rem;">匯出本查詢結果：</span>
-                <button onclick="exportLogsReport('pdf')" style="padding:4px 12px; background:#607d8b; color:white; border:none; border-radius:4px; font-size:0.85rem;">PDF</button>
-                <button onclick="exportLogsReport('xlsx')" style="padding:4px 12px; background:#607d8b; color:white; border:none; border-radius:4px; font-size:0.85rem;">xlsx</button>
-                <button onclick="exportLogsReport('csv')" style="padding:4px 12px; background:#607d8b; color:white; border:none; border-radius:4px; font-size:0.85rem;">CSV</button>
+                <button class="btn-export-fmt" onclick="exportLogsReport('pdf')" style="padding:4px 12px; font-size:0.85rem;">PDF</button>
+                <button class="btn-export-fmt" onclick="exportLogsReport('xlsx')" style="padding:4px 12px; font-size:0.85rem;">xlsx</button>
+                <button class="btn-export-fmt" onclick="exportLogsReport('csv')" style="padding:4px 12px; font-size:0.85rem;">CSV</button>
             </div>
         </div>
 
@@ -741,7 +733,7 @@
                     <option value="teacher">僅老師</option>
                 </select>
             </div>
-            <div style="color:#666; font-size:0.9rem; margin-bottom:6px;">「逾期已還清冊」列出設定期間內曾逾期才歸還的紀錄，可搭配班級／師生篩選與下方日期區間。</div>
+            <div id="overdueDesc" style="display:none; color:#666; font-size:0.9rem; margin-bottom:6px;">「逾期已還清冊」列出設定期間內曾逾期才歸還的紀錄，可搭配班級／師生篩選與下方日期區間。</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
                 <span id="overdueDateFields" style="display:inline-flex; align-items:center; gap:6px;">
                     <span style="color:#555; font-size:0.9rem;">已還清冊期間</span>
@@ -760,20 +752,34 @@
 
         <div id="inventoryReportSection" style="margin-top:20px;">
             <h3 id="inventorySectionTitle">📋 清冊列印</h3>
+            <div id="bookCatalogModeRow" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+                <label for="bookCatalogMode" style="color:#555; font-size:0.9rem;">清冊類型</label>
+                <select id="bookCatalogMode" onchange="switchBookCatalogMode(this.value)" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:150px;">
+                    <option value="property">📋 財產清冊</option>
+                    <option value="full">📚 全圖名冊</option>
+                </select>
+            </div>
             <div id="invDateRow" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-                <span style="color:#555; font-size:0.9rem;">清冊日期區間（民國年 115/05/16，適用財產／報廢清冊）</span>
-                <input type="text" id="invDateFrom" placeholder="起 115/01/01" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:120px;">
-                <span style="color:#555;">～</span>
-                <input type="text" id="invDateTo" placeholder="迄 115/12/31" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:120px;">
+                <span id="invDateFields" style="display:inline-flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <span style="color:#555; font-size:0.9rem;">清冊日期區間（民國年 115/05/16）</span>
+                    <input type="text" id="invDateFrom" placeholder="起 115/01/01" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:120px;">
+                    <span style="color:#555;">～</span>
+                    <input type="text" id="invDateTo" placeholder="迄 115/12/31" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:120px;">
+                </span>
+                <select id="invSourceFilter" onchange="runInventoryPreview()" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:130px;">
+                    <option value="">（全部來源）</option>
+                </select>
+                <select id="invCategoryFilter" onchange="runInventoryPreview()" style="display:none; padding:8px; border-radius:5px; border:1px solid #ccc; min-width:150px;">
+                    <option value="">（全部主題分類）</option>
+                </select>
                 <button id="btnInvQuery" onclick="runInventoryPreview()" style="padding:8px 14px; background:var(--secondary); color:white; border:none; border-radius:5px;">🔍 查詢</button>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <div id="invPrintButtons" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                 <button id="btnInvAll" onclick="printInventoryReport('all')" style="padding:10px; background:var(--primary); color:white; border:none; border-radius:5px;">📋 列印財產清冊</button>
                 <button id="btnInvScrap" onclick="printInventoryReport('scrap')" style="padding:10px; background:var(--danger); color:white; border:none; border-radius:5px;">🗑️ 列印報廢清冊</button>
-                <button id="btnInvCheckedOut" onclick="printInventoryReport('checkedout')" style="padding:10px; background:var(--warning); color:white; border:none; border-radius:5px;">📤 列印已借出清單</button>
+                <button id="btnInvCheckedOut" onclick="printInventoryReport('checkedout')" style="padding:10px; background:var(--warning); color:white; border:none; border-radius:5px;">📤 列印已借未還清單</button>
                 <button id="btnInvIssues" onclick="printInventoryReport('issues')" style="padding:10px; background:#8e24aa; color:white; border:none; border-radius:5px;">⚠️ 列印爭議/遺失/修繕清冊</button>
             </div>
-            <div style="color:#666; font-size:0.9rem; margin-bottom:6px;">財產清冊排除報廢書籍，含出版社／單價／數量／總金額／購入日期／保管人／確認／盤點日期；報廢清冊另列報廢日期；爭議清冊包含遺失、修繕中、爭議中。</div>
             <div id="inventoryPreviewSummary" style="color:#666; margin-bottom:8px;"></div>
             <table id="inventoryPreviewTable" style="display:none;">
                 <thead id="inventoryPreviewHead"></thead>
@@ -1080,7 +1086,7 @@
         { label: '⚙️ 基本設定', match: ['班級清單', '借閱上限與期限設定', '報表每頁筆數'] },
         { label: '🏷️ 主題分類', match: ['主題分類'] },
         { label: '🛠️ 系統維護', match: ['系統更新', '學年結算', '批次匯入'] },
-        { label: '💾 備份與救援', match: ['資料備份與匯出', '自動備份設定', '密碼救援設定'] },
+        { label: '💾 備份與救援', match: ['備份與還原', '密碼救援設定'] },
         { label: '🔍 稽核紀錄', match: ['稽核紀錄'] },
     ];
 
@@ -1155,9 +1161,6 @@
         document.getElementById('btn-managePage').style.display = p.canBook ? '' : 'none';
         document.getElementById('btn-configPage').style.display = p.canConfig ? '' : 'none';
         document.getElementById('btn-reportPage').style.display = p.canReport ? '' : 'none';
-        // 借還紀錄明細（館藏查詢頁內）：需借還書或報表權限
-        const hist = document.getElementById('queryHistorySection');
-        if (hist) hist.style.display = (p.canLoan || p.canReport) ? '' : 'none';
         // 館藏查詢頁的「匯出本查詢結果」：需報表權限
         const qer = document.getElementById('queryExportRow');
         if (qer) qer.style.display = p.canReport ? 'flex' : 'none';
@@ -1187,13 +1190,7 @@
     }
 
     // 🔍 館藏查詢
-    let queryHistoryInitialized = false;
-
     function initQueryPage() {
-        if (!queryHistoryInitialized) {
-            queryHistoryInitialized = true;
-            populateQueryHistoryClasses();
-        }
         // 事件委派：點擊查詢結果列開啟條碼視窗
         const qrBox = document.getElementById('queryResults');
         if (qrBox && !qrBox.dataset.clickBound) {
@@ -1205,38 +1202,6 @@
             });
         }
         if (!document.getElementById('queryResults').dataset.loaded) runBookQuery();
-    }
-
-    function populateQueryHistoryClasses() {
-        const sel = document.getElementById('queryHistoryClass');
-        if (!sel) return;
-        sel.innerHTML = (config.classes || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') || '<option value="">(無班級)</option>';
-        populateQueryHistoryMembers();
-    }
-
-    function populateQueryHistoryMembers() {
-        const cls = (document.getElementById('queryHistoryClass') || {}).value || '';
-        const sel = document.getElementById('queryHistoryMember');
-        if (!sel) return;
-        const list = members[cls] || [];
-        sel.innerHTML = list.length
-            ? list.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')
-            : '<option value="">(無成員)</option>';
-    }
-
-    function queryHistoryParams() {
-        const qs = new URLSearchParams();
-        const cls = ((document.getElementById('queryHistoryClass') || {}).value || '').trim();
-        const name = ((document.getElementById('queryHistoryMember') || {}).value || '').trim();
-        const year = ((document.getElementById('queryHistoryYear') || {}).value || '').trim();
-        const dateFrom = ((document.getElementById('queryHistoryDateFrom') || {}).value || '').trim();
-        const dateTo = ((document.getElementById('queryHistoryDateTo') || {}).value || '').trim();
-        if (cls) qs.set('className', cls);
-        if (name) qs.set('userName', name);
-        if (year) qs.set('schoolYear', year);
-        if (dateFrom) qs.set('dateFrom', dateFrom);
-        if (dateTo) qs.set('dateTo', dateTo);
-        return qs;
     }
 
     let queryTimer = null;
@@ -1366,29 +1331,6 @@
         document.getElementById('queryKeyword').value = '';
         document.getElementById('queryPublisher').value = '';
         runBookQuery();
-    }
-
-    async function runHistoryQuery() {
-        const tbody = document.getElementById('queryHistoryBody');
-        const summary = document.getElementById('queryHistorySummary');
-        tbody.innerHTML = '<tr><td colspan="4" style="color:#666;">查詢中…</td></tr>';
-        try {
-            const data = await api('GET', '/api/query/member-history?' + queryHistoryParams().toString());
-            if (summary) {
-                summary.textContent = `${data.className || ''} ${data.userName || ''}` +
-                    (data.schoolYear ? ` ${data.schoolYear} 學年` : '') +
-                    `：借書 ${data.totalBorrows} 次／還書 ${data.totalReturns} 次（共 ${data.logs.length} 筆）`;
-            }
-            tbody.innerHTML = data.logs.length
-                ? data.logs.map(l => `<tr><td>${escapeHtml(l.date)}</td><td>${escapeHtml(l.title)}</td><td>${escapeHtml(l.assetId || '')}</td><td>${escapeHtml(l.action)}</td></tr>`).join('')
-                : '<tr><td colspan="4" style="color:#666;">查無借還紀錄</td></tr>';
-        } catch (err) {
-            tbody.innerHTML = `<tr><td colspan="4" style="color:#c62828;">查詢失敗：${escapeHtml(err.message)}</td></tr>`;
-        }
-    }
-
-    function downloadQueryHistoryReport(fmt) {
-        downloadReport('/api/query/member-history.pdf?' + queryHistoryParams().toString(), fmt || 'pdf');
     }
 
     function showApp() {
@@ -1664,16 +1606,39 @@
     }
     let reportPage = 1, reportPages = 1, reportTotal = 0;
 
+    function populateLogClassFilter() {
+        const sel = document.getElementById('logClassFilter');
+        if (!sel) return;
+        const keep = sel.value;
+        sel.innerHTML = '<option value="">全部班級</option>' +
+            (config.classes || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        sel.value = keep;
+        populateLogMemberOptions();
+    }
+
+    function populateLogMemberOptions() {
+        const dl = document.getElementById('logMemberOptions');
+        if (!dl) return;
+        const cls = (document.getElementById('logClassFilter') || {}).value || '';
+        const classes = cls ? [cls] : Object.keys(members || {});
+        const names = [];
+        classes.forEach(c => (members[c] || []).forEach(n => names.push(n)));
+        dl.innerHTML = Array.from(new Set(names)).sort().map(n => `<option value="${escapeHtml(n)}">`).join('');
+    }
+
     async function renderReportTable() {
         const tbody = document.getElementById('reportTableBody');
-        tbody.innerHTML = '<tr><td colspan="5" style="color:#666;">載入中…</td></tr>';
+        const summary = document.getElementById('logSummary');
+        tbody.innerHTML = '<tr><td colspan="6" style="color:#666;">載入中…</td></tr>';
         try {
+            const className = (document.getElementById('logClassFilter') ? document.getElementById('logClassFilter').value : '') || '';
             const teacher = (document.getElementById('logTeacherFilter') ? document.getElementById('logTeacherFilter').value : '') || '';
             const year = (document.getElementById('logYearFilter') ? document.getElementById('logYearFilter').value : '') || '';
             const schoolYear = (document.getElementById('logSchoolYearFilter') ? document.getElementById('logSchoolYearFilter').value : '') || '';
             const dateFrom = logDateValue('logDateFromFilter');
             const dateTo = logDateValue('logDateToFilter');
             const qs = new URLSearchParams();
+            if (className) qs.set('className', className);
             if (teacher) qs.set('teacher', teacher);
             if (year) qs.set('year', year);
             if (schoolYear) qs.set('schoolYear', schoolYear);
@@ -1684,15 +1649,26 @@
             reportPages = data.pages;
             reportTotal = data.total;
             logCount = data.total;
+            if (summary) {
+                summary.innerHTML = (teacher
+                    ? `個人明細：${escapeHtml(teacher)}　`
+                    : '') +
+                    `借書 <strong>${Number(data.totalBorrows || 0).toLocaleString()}</strong> 次／` +
+                    `還書 <strong>${Number(data.totalReturns || 0).toLocaleString()}</strong> 次` +
+                    `（共 ${Number(data.total || 0).toLocaleString()} 筆）`;
+            }
             tbody.innerHTML = data.logs.length
                 ? data.logs.map(log =>
                     `<tr><td>${escapeHtml(log.date)}</td>` +
+                    `<td>${escapeHtml(log.className || '')}</td>` +
                     `<td>${escapeHtml(log.userName)}</td><td>${escapeHtml(log.title)}</td>` +
+                    `<td>${escapeHtml(log.assetId || '')}</td>` +
                     `<td>${escapeHtml(log.action)}</td></tr>`).join('')
-                : '<tr><td colspan="4" style="color:#666;">尚無借閱紀錄</td></tr>';
+                : '<tr><td colspan="6" style="color:#666;">尚無借閱紀錄</td></tr>';
             renderReportPager(reportTotal, reportPages);
         } catch (err) {
-            tbody.innerHTML = `<tr><td colspan="5" style="color:#c62828;">載入失敗：${escapeHtml(err.message)}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="color:#c62828;">載入失敗：${escapeHtml(err.message)}</td></tr>`;
+            if (summary) summary.textContent = '';
             document.getElementById('reportPager').innerHTML = '';
         }
     }
@@ -1734,7 +1710,7 @@
         }
     }
 
-    function showPrintSheet(title, metaLines, columns, rows, widths) {
+    function showPrintSheet(title, metaLines, columns, rows, widths, extraTables) {
         const now = new Date().toLocaleString('zh-TW', { hour12: false });
         const meta = ['列印時間：' + now].concat(metaLines || []);
         const head = columns.map((col, index) =>
@@ -1743,6 +1719,17 @@
         const body = rows.map(row =>
             '<tr>' + row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('') + '</tr>'
         ).join('');
+        const extrasHtml = (extraTables || []).map(t => {
+            const cols = t.columns || [];
+            const exHead = cols.map((col, index) =>
+                `<th style="width:${t.widths && t.widths[index] ? Math.round(t.widths[index] * 100) : Math.floor(100 / cols.length)}%;">${escapeHtml(col)}</th>`
+            ).join('');
+            const exBody = (t.rows || []).map(r =>
+                '<tr>' + r.map(cell => `<td>${escapeHtml(cell)}</td>`).join('') + '</tr>'
+            ).join('');
+            return `<div style="margin-top:12px; font-weight:bold; font-size:14px;">${escapeHtml(t.title || '')}</div>` +
+                `<table><thead><tr>${exHead}</tr></thead><tbody>${exBody}</tbody></table>`;
+        }).join('');
         const area = document.getElementById('singleLabelArea');
         const schoolNameHtml = SCHOOL_NAME_LINES.map((line, index) =>
             index === 0
@@ -1754,6 +1741,7 @@
             `<div class="print-sheet-title" style="font-size:16px;">${escapeHtml(title)}</div>` +
             `<div class="print-sheet-meta">${meta.map(line => `<span>${escapeHtml(line)}</span>`).join('')}</div>` +
             `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` +
+            extrasHtml +
             `<div class="print-sheet-foot"><span>製表人：＿＿＿＿＿＿</span><span>單位主管：＿＿＿＿＿＿</span></div>` +
             `</div>`;
 
@@ -1829,9 +1817,24 @@
         qs.set('kind', kind);
         const from = ((document.getElementById('invDateFrom') || {}).value || '').trim();
         const to = ((document.getElementById('invDateTo') || {}).value || '').trim();
+        const source = ((document.getElementById('invSourceFilter') || {}).value || '').trim();
         if (from) qs.set('dateFrom', from);
         if (to) qs.set('dateTo', to);
+        if (source) qs.set('source', source);
         return '/api/report/inventory.pdf?' + qs.toString();
+    }
+
+    function populateInventorySourceFilter() {
+        const sel = document.getElementById('invSourceFilter');
+        if (!sel) return;
+        const keep = sel.value;
+        const standardSources = ['軍購', '自購', '英補', '署補', '捐贈'];
+        const srcs = Array.from(new Set(standardSources.concat(
+            Object.values(bookDatabase || {}).map(b => (b.source || '').trim()).filter(Boolean)
+        ))).sort();
+        sel.innerHTML = '<option value="">（全部來源）</option>' +
+            srcs.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        sel.value = keep;
     }
 
     function rocDateInRange(value, from, to) {
@@ -1844,18 +1847,27 @@
         return true;
     }
 
+    function formatMoney(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return String(value == null ? '' : value);
+        return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+
     function printInventoryReport(kind) {
         const invFrom = ((document.getElementById('invDateFrom') || {}).value || '').trim().replace(/-/g, '/');
         const invTo = (((document.getElementById('invDateTo') || {}).value || '')).trim().replace(/-/g, '/');
+        const invSource = ((document.getElementById('invSourceFilter') || {}).value || '').trim();
+        const sourceMatch = book => !invSource || (book.source || '').trim() === invSource;
         const configs = {
             all: {
                 title: '財產清冊',
-                filter: book => book.status !== '報廢' && rocDateInRange(book.purchaseDate, invFrom, invTo),
-                columns: ['財產編號', '書名', '出版社', '金額', '書籍購入日期', '保管人', '確認', '盤點日期'],
-                widths: [0.12, 0.2, 0.1, 0.07, 0.05, 0.09, 0.11, 0.08, 0.07, 0.11],
+                filter: book => book.status !== '報廢' && rocDateInRange(book.purchaseDate, invFrom, invTo) && sourceMatch(book),
+                columns: ['財產編號', '書名', '出版社', '金額', '使用年限', '書籍購入日期', '保管人', '確認', '盤點日期'],
+                widths: [0.13, 0.2, 0.1, 0.08, 0.07, 0.11, 0.09, 0.08, 0.09],
                 cell: book => {
                     const total = Number(book.totalAmount != null ? book.totalAmount : (book.price || 0));
-                    return [book.assetId || book.barcode, book.title, book.publisher || '', String(total),
+                    return [book.assetId || book.barcode, book.title, book.publisher || '', formatMoney(total),
+                        String(book.usefulLife != null ? book.usefulLife : 1),
                         book.purchaseDate || '', book.keeper || '',
                         book.confirmNote || '', book.inventoryDate || ''];
                 },
@@ -1863,19 +1875,20 @@
             },
             scrap: {
                 title: '報廢清冊',
-                filter: book => book.status === '報廢' && rocDateInRange(book.scrapDate, invFrom, invTo),
-                columns: ['財產編號', '書名', '出版社', '金額', '書籍購入日期', '保管人', '確認', '盤點日期', '報廢日期'],
-                widths: [0.12, 0.19, 0.1, 0.06, 0.05, 0.08, 0.1, 0.07, 0.07, 0.08, 0.08],
+                filter: book => book.status === '報廢' && rocDateInRange(book.scrapDate, invFrom, invTo) && sourceMatch(book),
+                columns: ['財產編號', '書名', '出版社', '金額', '使用年限', '書籍購入日期', '保管人', '確認', '盤點日期', '報廢日期'],
+                widths: [0.12, 0.18, 0.09, 0.07, 0.06, 0.1, 0.08, 0.07, 0.08, 0.08],
                 cell: book => {
                     const total = Number(book.totalAmount != null ? book.totalAmount : (book.price || 0));
-                    return [book.assetId || book.barcode, book.title, book.publisher || '', String(total),
+                    return [book.assetId || book.barcode, book.title, book.publisher || '', formatMoney(total),
+                        String(book.usefulLife != null ? book.usefulLife : 1),
                         book.purchaseDate || '', book.keeper || '',
                         book.confirmNote || '', book.inventoryDate || '', book.scrapDate || ''];
                 },
                 empty: '目前沒有報廢書籍，無法列印報廢清冊。',
             },
             checkedout: {
-                title: '圖書已借出清單',
+                title: '圖書已借未還清單',
                 filter: book => book.status === '借出',
                 columns: ['財產編號', '書名', '存放櫃位', '班級', '借閱人', '應還日期'],
                 widths: [0.14, 0.3, 0.16, 0.12, 0.12, 0.16],
@@ -1902,7 +1915,39 @@
             });
 
         if (!rows.length) { alert(config.empty); return; }
-        showPrintSheet(config.title, ['共 ' + rows.length + ' 筆'], config.columns, rows.map(config.cell), config.widths);
+        const dataRows = rows.map(config.cell);
+        const totalSum = rows.reduce((sum, book) => {
+            const total = Number(book.totalAmount != null ? book.totalAmount : (book.price || 0));
+            return sum + (Number.isFinite(total) ? total : 0);
+        }, 0);
+        const totalRow = ['合計', '', '', formatMoney(totalSum), '', '', '', '', ''];
+        if (kind === 'scrap') totalRow.push('');
+        dataRows.push(totalRow);
+        let extraTables = null;
+        if (kind === 'all') {
+            const srcTotals = {};
+            rows.forEach(book => {
+                const src = String(book.source || '').trim() || '未分類';
+                const total = Number(book.totalAmount != null ? book.totalAmount : (book.price || 0));
+                const entry = srcTotals[src] || (srcTotals[src] = { count: 0, amount: 0 });
+                entry.count += 1;
+                entry.amount += Number.isFinite(total) ? total : 0;
+            });
+            const subRows = Object.keys(srcTotals).sort().map(src =>
+                [src, String(srcTotals[src].count), formatMoney(srcTotals[src].amount)]);
+            subRows.push(['合計', String(rows.length), formatMoney(totalSum)]);
+            extraTables = [{
+                title: '來源分類金額小計',
+                columns: ['來源分類', '筆數', '金額小計'],
+                rows: subRows,
+                widths: [0.5, 0.2, 0.3],
+            }];
+        }
+        const metaLines = [];
+        if (kind === 'all' || kind === 'scrap') metaLines.push('來源分類：' + (invSource || '全部'));
+        metaLines.push('共 ' + rows.length + ' 筆', '總金額：' + formatMoney(totalSum) + ' 元');
+        showPrintSheet(config.title, metaLines,
+            config.columns, dataRows, config.widths, extraTables);
     }
 
     function memberHistoryParams() {
@@ -1990,12 +2035,14 @@
     }
 
     function logExportQS() {
+        const className = (document.getElementById('logClassFilter') || {}).value || '';
         const teacher = (document.getElementById('logTeacherFilter') || {}).value || '';
         const year = (document.getElementById('logYearFilter') || {}).value || '';
         const schoolYear = (document.getElementById('logSchoolYearFilter') || {}).value || '';
         const dateFrom = logDateValue('logDateFromFilter');
         const dateTo = logDateValue('logDateToFilter');
         const qs = new URLSearchParams();
+        if (className) qs.set('className', className);
         if (teacher) qs.set('teacher', teacher);
         if (year) qs.set('year', year);
         if (schoolYear) qs.set('schoolYear', schoolYear);
@@ -2055,57 +2102,64 @@
         }
     }
 
+    // 排序原則：借還書等「異動」報表在前，圖書／名單等「清冊」在後。
     const EXPORT_REPORTS = [
+        // 異動報表（借還書、逾期、預約）
         { label: '📊 借閱歷史紀錄', url: () => logExportQS() },
         { label: '⏰ 逾期未還清單', url: () => overduePdfUrl('/api/report/overdue.pdf') },
         { label: '📦 逾期已還清冊', url: () => overduePdfUrl('/api/report/overdue-returned.pdf') },
-        { label: '📋 財產清冊', url: () => inventoryPdfUrl('all') },
-        { label: '🗑️ 報廢清冊', url: () => inventoryPdfUrl('scrap') },
-        { label: '📤 已借出清單', url: () => '/api/report/checked-out.pdf' },
-        { label: '⚠️ 爭議／遺失／修繕清冊', url: () => '/api/report/issues.pdf' },
-        { label: '📊 出版社統計', url: () => '/api/report/publisher-stats.pdf' },
-        { label: '📚 全圖名冊', url: () => '/api/report/full-catalog.pdf' + fullCatalogQS() },
-        { label: '🔤 存放櫃位清冊', url: () => '/api/report/callno-catalog.pdf' + callnoQS() },
+        { label: '📤 已借未還清單', url: () => '/api/report/checked-out.pdf' },
+        { label: '🔖 預約清單', url: () => '/api/export/reservations' + reservationsQS() },
+        // 統計報表
         { label: '📈 全園閱讀歷程統計', url: () => yearStatsExportQS() || '/api/report/stats.pdf' },
         { label: '📖 個人閱讀歷程', url: () => '/api/report/member-history.pdf?' + memberHistoryParams().toString() },
+        { label: '📊 出版社統計', url: () => '/api/report/publisher-stats.pdf' + publisherStatsQS() },
+        // 圖書／名單清冊
+        { label: '📋 財產清冊', url: () => inventoryPdfUrl('all') },
+        { label: '🗑️ 報廢清冊', url: () => inventoryPdfUrl('scrap') },
+        { label: '⚠️ 爭議／遺失／修繕清冊', url: () => '/api/report/issues.pdf' },
+        { label: '📚 全圖名冊', url: () => '/api/report/full-catalog.pdf' + fullCatalogQS() },
+        { label: '🔤 存放櫃位清冊', url: () => '/api/report/callno-catalog.pdf' + callnoQS() },
+        { label: '📚 館藏清單', url: () => booksExportQS('/api/export/books') },
         { label: '📱 指令條碼名冊', url: () => '/api/report/command-codes.pdf' },
         { label: '🏷️ 書籍財產條碼名冊 (QR)', url: () => '/api/report/inventory-qr.pdf' + qrDateQS() },
         { label: '👶 全園學生條碼名冊 (QR)', url: () => '/api/report/members-qr.pdf' + qrDateQS() },
         { label: '👩‍🏫 全園老師條碼名冊 (QR)', url: () => '/api/report/teachers-qr.pdf' + qrDateQS() },
-        { label: '📚 館藏清單', url: () => booksExportQS('/api/export/books') },
         { label: '👥 成員清單', url: () => '/api/export/members' + membersExportQS() },
-        { label: '🔖 預約清單', url: () => '/api/export/reservations' + reservationsQS() },
     ];
 
     // 報表／列印頁籤：對應匯出中心的清單／報表名稱
+    // 排序原則：借還書等「異動」報表在前，圖書／名單等「清冊」在後。
     const REPORT_TAB_DEFS = [
+        // 異動報表（借還書、逾期、預約）
         { key: 'log', label: '📊 借閱歷史紀錄', section: 'logReportSection' },
         { key: 'overdue', label: '⏰ 逾期未還清單', section: 'overdueReportSection', exportLabel: '⏰ 逾期未還清單' },
         { key: 'overdueReturned', label: '📦 逾期已還清冊', section: 'overdueReportSection', exportLabel: '📦 逾期已還清冊' },
-        { key: 'inventoryAll', label: '📋 財產清冊', section: 'inventoryReportSection', exportLabel: '📋 財產清冊' },
-        { key: 'inventoryScrap', label: '🗑️ 報廢清冊', section: 'inventoryReportSection', exportLabel: '🗑️ 報廢清冊' },
-        { key: 'checkedOut', label: '📤 已借出清單', section: 'inventoryReportSection', exportLabel: '📤 已借出清單' },
-        { key: 'issues', label: '⚠️ 爭議／遺失／修繕清冊', section: 'inventoryReportSection', exportLabel: '⚠️ 爭議／遺失／修繕清冊' },
-        { key: 'publisher', label: '📊 出版社統計', exportLabel: '📊 出版社統計' },
-        { key: 'fullCatalog', label: '📚 全圖名冊', exportLabel: '📚 全圖名冊' },
-        { key: 'callno', label: '🔤 存放櫃位清冊', exportLabel: '🔤 存放櫃位清冊' },
+        { key: 'checkedOut', label: '📤 已借未還清單', section: 'inventoryReportSection', exportLabel: '📤 已借未還清單' },
+        { key: 'reservations', label: '🔖 預約清單', exportLabel: '🔖 預約清單' },
+        // 統計報表
         { key: 'yearStats', label: '📈 全園閱讀歷程統計', section: 'yearStatsSection', exportLabel: '📈 全園閱讀歷程統計' },
         { key: 'memberHistory', label: '📖 個人閱讀歷程', section: 'memberHistorySection', exportLabel: '📖 個人閱讀歷程' },
-        { key: 'queryHistory', label: '📖 借還紀錄明細', section: 'queryHistorySection' },
+        { key: 'publisher', label: '📊 出版社統計', exportLabel: '📊 出版社統計' },
+        // 圖書／名單清冊
+        { key: 'bookCatalog', label: '📚 圖書清冊', section: 'inventoryReportSection', exportLabel: '📋 財產清冊' },
+        { key: 'inventoryScrap', label: '🗑️ 報廢清冊', section: 'inventoryReportSection', exportLabel: '🗑️ 報廢清冊' },
+        { key: 'issues', label: '⚠️ 爭議／遺失／修繕清冊', section: 'inventoryReportSection', exportLabel: '⚠️ 爭議／遺失／修繕清冊' },
+        { key: 'callno', label: '🔤 存放櫃位清冊', exportLabel: '🔤 存放櫃位清冊' },
+        { key: 'booksExport', label: '📚 館藏清單', exportLabel: '📚 館藏清單' },
         { key: 'commands', label: '📱 指令條碼名冊', exportLabel: '📱 指令條碼名冊' },
         { key: 'inventoryQr', label: '🏷️ 書籍財產條碼名冊 (QR)', exportLabel: '🏷️ 書籍財產條碼名冊 (QR)' },
         { key: 'membersQr', label: '👶 全園學生條碼名冊 (QR)', exportLabel: '👶 全園學生條碼名冊 (QR)' },
         { key: 'teachersQr', label: '👩‍🏫 全園老師條碼名冊 (QR)', exportLabel: '👩‍🏫 全園老師條碼名冊 (QR)' },
-        { key: 'booksExport', label: '📚 館藏清單', exportLabel: '📚 館藏清單' },
         { key: 'membersExport', label: '👥 成員清單', exportLabel: '👥 成員清單' },
-        { key: 'reservations', label: '🔖 預約清單', exportLabel: '🔖 預約清單' },
         { key: 'labels', label: '🏷️ 圖書標籤列印', section: 'tagReportSection' },
         { key: 'exportCenter', label: '📤 匯出中心（全部）', section: 'exportCenterSection' },
     ];
 
     const REPORT_TAB_DESCRIPTIONS = {
-        '📊 出版社統計': '依出版社統計館藏數量，支援 PDF／xlsx／CSV 匯出。',
-        '📚 全圖名冊': '全館圖書完整名冊，PDF 依來源分段列印。',
+        '📊 出版社統計': '可選擇出版社後統計館藏數量與借閱次數，支援 PDF／xlsx／CSV 匯出。',
+        '📚 全圖名冊': '全館圖書完整名冊（含報廢），依來源分段列印。',
+        '📚 圖書清冊': '同一個頁籤可切換「財產清冊」與「全圖名冊」兩種模式。',
         '🔤 存放櫃位清冊': '依存放櫃位排序的館藏清冊。',
         '📱 指令條碼名冊': '借書、還書、清除重來等系統指令條碼名冊。',
         '🏷️ 書籍財產條碼名冊 (QR)': '每本書的財產編號 QR 條碼名冊。',
@@ -2153,16 +2207,15 @@
         if (detailed) {
             title.style.display = 'none';
             desc.style.display = 'none';
-            lead.textContent = '匯出此報表：';
         } else {
             title.style.display = '';
             desc.style.display = '';
             title.textContent = label;
             desc.textContent = REPORT_TAB_DESCRIPTIONS[label] || '按下「🔍 查詢」可在畫面預覽，再依查詢範圍匯出 PDF／xlsx／CSV。';
-            lead.textContent = '';
         }
+        lead.textContent = '匯出本查詢結果：';
         buttons.innerHTML = ['pdf', 'xlsx', 'csv'].map(f =>
-            `<button onclick="exportCenterClick(${index}, '${f}')" style="padding:6px 16px; background:#607d8b; color:white; border:none; border-radius:4px;">${f.toUpperCase()}</button>`
+            `<button class="btn-export-fmt" onclick="exportCenterClick(${index}, '${f}')" style="padding:6px 16px;">${f.toUpperCase()}</button>`
         ).join('');
         panel.style.display = 'block';
     }
@@ -2177,7 +2230,7 @@
             case 'inventoryScrap': return withJson(inventoryPdfUrl('scrap'));
             case 'checkedOut': return withJson('/api/report/checked-out.pdf');
             case 'issues': return withJson('/api/report/issues.pdf');
-            case 'publisher': return withJson('/api/report/publisher-stats.pdf');
+            case 'publisher': return withJson('/api/report/publisher-stats.pdf' + publisherStatsQS());
             case 'fullCatalog': return withJson('/api/report/full-catalog.pdf' + fullCatalogQS());
             case 'callno': return withJson('/api/report/callno-catalog.pdf' + callnoQS());
             case 'commands': return withJson('/api/report/command-codes.pdf');
@@ -2254,8 +2307,14 @@
         const current = Math.min(Math.max(1, page || 1), pages);
         previewState[prefix] = { data, page: current };
 
-        head.innerHTML = '<tr>' + columns.map(c => '<th>' + escapeHtml(String(c)) + '</th>').join('') + '</tr>';
-        const dataRow = (r) => '<tr>' + columns.map((_, i) => '<td>' + escapeHtml(r[i] == null ? '' : String(r[i])) + '</td>').join('') + '</tr>';
+        const centeredColumns = new Set(['館藏複本數', '借閱次數']);
+        const isCentered = (name) => centeredColumns.has(String(name).trim());
+        head.innerHTML = '<tr>' + columns.map(c =>
+            `<th${isCentered(c) ? ' style="text-align:center;"' : ''}>${escapeHtml(String(c))}</th>`
+        ).join('') + '</tr>';
+        const dataRow = (r) => '<tr>' + columns.map((c, i) =>
+            `<td${isCentered(c) ? ' style="text-align:center;"' : ''}>${escapeHtml(r[i] == null ? '' : String(r[i]))}</td>`
+        ).join('') + '</tr>';
         let html = '';
         let lastGroup = null;
         const start = (current - 1) * pageSize;
@@ -2276,6 +2335,28 @@
             summary.textContent = (data.meta || []).join('　') || ('共 ' + total + ' 筆');
         }
         if (table) table.style.display = 'table';
+        const extraId = target.table + 'Extra';
+        let extraEl = document.getElementById(extraId);
+        if (data.extraTables && data.extraTables.length) {
+            if (!extraEl && table && table.parentNode) {
+                extraEl = document.createElement('div');
+                extraEl.id = extraId;
+                table.parentNode.insertBefore(extraEl, table.nextSibling);
+            }
+            if (extraEl) {
+                extraEl.innerHTML = data.extraTables.map(t => {
+                    const cols = t.columns || [];
+                    const exHead = cols.map(c => '<th>' + escapeHtml(String(c)) + '</th>').join('');
+                    const exBody = (t.rows || []).map(r =>
+                        '<tr>' + cols.map((_, i) => '<td>' + escapeHtml(r[i] == null ? '' : String(r[i])) + '</td>').join('') + '</tr>'
+                    ).join('');
+                    return '<h4 style="margin:14px 0 6px;">' + escapeHtml(t.title || '') + '</h4>' +
+                        '<table><thead><tr>' + exHead + '</tr></thead><tbody>' + exBody + '</tbody></table>';
+                }).join('');
+            }
+        } else if (extraEl) {
+            extraEl.innerHTML = '';
+        }
         if (pager) {
             pager.innerHTML = total ? previewPagerHtml(prefix, total, current, pages) : '';
             pager.style.display = total ? 'block' : 'none';
@@ -2313,10 +2394,60 @@
         }
     }
 
+    let bookCatalogMode = 'property';
+
+    function populateInventoryCategoryFilter() {
+        const sel = document.getElementById('invCategoryFilter');
+        if (!sel) return;
+        const keep = sel.value;
+        if (config.categories && config.categories.length) {
+            sel.innerHTML = '<option value="">（全部主題分類）</option>' +
+                config.categories.map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)} ${escapeHtml(c.name)}</option>`).join('');
+        } else {
+            const cats = Array.from(new Set(
+                Object.values(bookDatabase || {}).map(b => (b.category || '').trim()).filter(Boolean)
+            )).sort();
+            sel.innerHTML = '<option value="">（全部主題分類）</option>' +
+                cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        }
+        sel.value = keep;
+    }
+
+    function applyBookCatalogMode() {
+        const full = bookCatalogMode === 'full';
+        showReportEl('invDateFields', !full, 'inline-flex');
+        showReportEl('invCategoryFilter', full, 'inline-block');
+        showReportEl('invPrintButtons', !full, 'flex');
+        showReportEl('btnInvAll', !full, 'inline-block');
+        showReportEl('btnInvScrap', false);
+        showReportEl('btnInvCheckedOut', false);
+        showReportEl('btnInvIssues', false);
+        const title = document.getElementById('inventorySectionTitle');
+        if (title) title.textContent = full ? '📚 全圖名冊' : '📋 財產清冊';
+        if (full) populateInventoryCategoryFilter();
+    }
+
+    function switchBookCatalogMode(mode) {
+        bookCatalogMode = mode === 'full' ? 'full' : 'property';
+        applyBookCatalogMode();
+        if (activeReportTab === 'bookCatalog') {
+            renderReportGenericExport(bookCatalogMode === 'full' ? '📚 全圖名冊' : '📋 財產清冊', true);
+            runInventoryPreview();
+        }
+    }
+
+    function bookCatalogPreviewUrl() {
+        if (bookCatalogMode === 'full') {
+            const base = '/api/report/full-catalog.pdf' + fullCatalogQS();
+            return base + (base.includes('?') ? '&' : '?') + 'format=json';
+        }
+        return inventoryPdfUrl('all') + '&format=json';
+    }
+
     async function runInventoryPreview() {
         const key = activeReportTab;
-        if (!['inventoryAll', 'inventoryScrap', 'checkedOut', 'issues'].includes(key)) return;
-        const url = jsonPreviewUrl(key);
+        if (!['bookCatalog', 'inventoryScrap', 'checkedOut', 'issues'].includes(key)) return;
+        const url = key === 'bookCatalog' ? bookCatalogPreviewUrl() : jsonPreviewUrl(key);
         const summary = document.getElementById('inventoryPreviewSummary');
         const table = document.getElementById('inventoryPreviewTable');
         const pager = document.getElementById('inventoryPreviewPager');
@@ -2334,8 +2465,10 @@
     }
 
     function fullCatalogQS() {
-        const cat = (document.getElementById('fullCatalogCategoryFilter') || {}).value || '';
-        const src = (document.getElementById('fullCatalogSourceFilter') || {}).value || '';
+        const catEl = document.getElementById('fullCatalogCategoryFilter') || document.getElementById('invCategoryFilter');
+        const srcEl = document.getElementById('fullCatalogSourceFilter') || document.getElementById('invSourceFilter');
+        const cat = (catEl || {}).value || '';
+        const src = (srcEl || {}).value || '';
         const qs = new URLSearchParams();
         if (cat) qs.set('category', cat);
         if (src) qs.set('source', src);
@@ -2384,6 +2517,44 @@
         }
     }
 
+    function publisherStatsQS() {
+        const pub = (document.getElementById('publisherStatsFilter') || {}).value || '';
+        const qs = new URLSearchParams();
+        if (pub.trim()) qs.set('publisher', pub.trim());
+        const str = qs.toString();
+        return str ? ('?' + str) : '';
+    }
+
+    function populatePublisherStatsFilter() {
+        const sel = document.getElementById('publisherStatsFilter');
+        if (!sel) return;
+        const keep = sel.value;
+        const pubs = Array.from(new Set(
+            Object.values(bookDatabase || {}).map(b => (b.publisher || '').trim()).filter(Boolean)
+        )).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+        sel.innerHTML = '<option value="">（全部出版社）</option>' +
+            pubs.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+        sel.value = keep;
+    }
+
+    function ensurePublisherStatsFilter() {
+        const row = document.getElementById('reportGenericQueryRow');
+        if (!row) return;
+        let box = document.getElementById('publisherStatsFilters');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'publisherStatsFilters';
+            box.style.cssText = 'display:flex; gap:8px; flex-wrap:nowrap; align-items:center;';
+            box.innerHTML =
+                '<select id="publisherStatsFilter" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:180px;"></select>' +
+                '<button type="button" onclick="runReportPreview()" style="padding:8px 16px; background:var(--secondary); color:white; border:none; border-radius:5px; flex:0 0 auto;">🔍 查詢</button>';
+            const btn = document.getElementById('reportGenericQueryBtn');
+            if (btn) row.insertBefore(box, btn); else row.appendChild(box);
+            if (btn) btn.style.display = 'none';
+        }
+        populatePublisherStatsFilter();
+    }
+
     function callnoQS() {
         const v = (document.getElementById('callnoFilterInput') || {}).value || '';
         const qs = new URLSearchParams();
@@ -2407,11 +2578,11 @@
     }
 
     function qrDateQS() {
-        const from = (document.getElementById('qrDateFrom') || {}).value || '';
-        const to = (document.getElementById('qrDateTo') || {}).value || '';
+        const from = ((document.getElementById('qrCodeFrom') || {}).value || '').trim();
+        const to = ((document.getElementById('qrCodeTo') || {}).value || '').trim();
         const qs = new URLSearchParams();
-        if (from) qs.set('dateFrom', from);
-        if (to) qs.set('dateTo', to);
+        if (from) qs.set('codeFrom', from);
+        if (to) qs.set('codeTo', to);
         const str = qs.toString();
         return str ? ('?' + str) : '';
     }
@@ -2425,9 +2596,10 @@
             box.id = 'qrDateFilterBox';
             box.style.cssText = 'display:flex; gap:8px; flex-wrap:nowrap; align-items:center;';
             box.innerHTML =
-                '<input id="qrDateFrom" type="date" title="起始日期" style="padding:8px; border:1px solid #ccc; border-radius:5px;">' +
+                '<span style="color:#555; font-size:0.9rem;">編號範圍</span>' +
+                '<input id="qrCodeFrom" type="text" placeholder="起始編號" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:140px;">' +
                 '<span style="color:#555;">～</span>' +
-                '<input id="qrDateTo" type="date" title="結束日期" style="padding:8px; border:1px solid #ccc; border-radius:5px;">' +
+                '<input id="qrCodeTo" type="text" placeholder="結束編號" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:140px;">' +
                 '<button type="button" onclick="runReportPreview()" style="padding:8px 16px; background:var(--secondary); color:white; border:none; border-radius:5px; flex:0 0 auto;">🔍 查詢</button>';
             const btn = document.getElementById('reportGenericQueryBtn');
             if (btn) row.insertBefore(box, btn); else row.appendChild(box);
@@ -2497,6 +2669,7 @@
             if (title) title.textContent = returned ? '📦 逾期已還清冊' : '⏰ 逾期未還清單';
             showReportEl('overdueFilterRow', true, 'flex');
             showReportEl('overdueDateFields', returned, 'inline-flex');
+            showReportEl('overdueDesc', returned, 'block');
             const qBtn = document.getElementById('overdueQueryBtn');
             if (qBtn) qBtn.textContent = returned ? '🔍 查詢逾期已還清冊' : '🔍 查詢逾期清單';
             showReportEl('overdueQueryBtn', true, 'inline-block');
@@ -2506,6 +2679,11 @@
         if (fcBox) fcBox.style.display = (key === 'fullCatalog') ? 'flex' : 'none';
         if (genBtnFc) genBtnFc.style.display = (key === 'fullCatalog') ? 'none' : '';
         if (key === 'fullCatalog') { ensureFullCatalogFilters(); populateFullCatalogFilters(); }
+        const pubStatsBox = document.getElementById('publisherStatsFilters');
+        const genBtnPub = document.getElementById('reportGenericQueryBtn');
+        if (pubStatsBox) pubStatsBox.style.display = (key === 'publisher') ? 'flex' : 'none';
+        if (genBtnPub && key === 'publisher') genBtnPub.style.display = 'none';
+        if (key === 'publisher') ensurePublisherStatsFilter();
         const callnoBox = document.getElementById('callnoFilterBox');
         if (callnoBox) callnoBox.style.display = (key === 'callno') ? 'flex' : 'none';
         if (key === 'callno') ensureCallnoFilter();
@@ -2525,7 +2703,7 @@
         if (key === 'reservations') ensureReservationsFilter();
         const genBtn2 = document.getElementById('reportGenericQueryBtn');
         if (genBtn2) {
-            const special = ['inventoryQr','membersQr','teachersQr','membersExport','fullCatalog','booksExport'];
+            const special = ['inventoryQr','membersQr','teachersQr','membersExport','fullCatalog','publisher','booksExport'];
             if (special.includes(key)) genBtn2.style.display = 'none';
             else genBtn2.style.display = '';
         }
@@ -2534,21 +2712,31 @@
         if (booksExportBox) booksExportBox.style.display = (key === 'booksExport') ? 'flex' : 'none';
         if (genBtnBe) {
             if (key === 'booksExport') genBtnBe.style.display = 'none';
-            else if (!['inventoryQr','membersQr','teachersQr','membersExport','fullCatalog','booksExport'].includes(key)) genBtnBe.style.display = '';
+            else if (!['inventoryQr','membersQr','teachersQr','membersExport','fullCatalog','publisher','booksExport'].includes(key)) genBtnBe.style.display = '';
         }
         if (key === 'booksExport') ensureBooksExportFilters();
-        if (['inventoryAll', 'inventoryScrap', 'checkedOut', 'issues'].includes(key)) {
-            const dated = key === 'inventoryAll' || key === 'inventoryScrap';
+        if (['bookCatalog', 'inventoryScrap', 'checkedOut', 'issues'].includes(key)) {
+            const isBookCatalog = key === 'bookCatalog';
             const titles = {
-                inventoryAll: '📋 財產清冊',
                 inventoryScrap: '🗑️ 報廢清冊',
-                checkedOut: '📤 已借出清單',
+                checkedOut: '📤 已借未還清單',
                 issues: '⚠️ 爭議／遺失／修繕清冊',
             };
-            const title = document.getElementById('inventorySectionTitle');
-            if (title) title.textContent = titles[key] || '📋 清冊列印';
-            showReportEl('invDateRow', dated, 'flex');
-            showReportEl('btnInvAll', key === 'inventoryAll', 'inline-block');
+            showReportEl('bookCatalogModeRow', isBookCatalog, 'flex');
+            showReportEl('invDateRow', isBookCatalog || key === 'inventoryScrap', 'flex');
+            if (isBookCatalog) {
+                // 清冊類型由 applyBookCatalogMode 控制日期／分類欄位與標題。
+                populateInventorySourceFilter();
+                applyBookCatalogMode();
+            } else {
+                const title = document.getElementById('inventorySectionTitle');
+                if (title) title.textContent = titles[key] || '📋 清冊列印';
+                showReportEl('invDateFields', key === 'inventoryScrap', 'inline-flex');
+                showReportEl('invCategoryFilter', false);
+                showReportEl('invPrintButtons', true, 'flex');
+                populateInventorySourceFilter();
+            }
+            showReportEl('btnInvAll', false);
             showReportEl('btnInvScrap', key === 'inventoryScrap', 'inline-block');
             showReportEl('btnInvCheckedOut', key === 'checkedOut', 'inline-block');
             showReportEl('btnInvIssues', key === 'issues', 'inline-block');
@@ -2559,7 +2747,7 @@
         const tab = reportTabDef(key);
         activeReportTab = tab.key;
         ['logReportSection', 'yearStatsSection', 'memberHistorySection', 'overdueReportSection',
-         'inventoryReportSection', 'tagReportSection', 'exportCenterSection', 'queryHistorySection'].forEach(id => showReportEl(id, false));
+         'inventoryReportSection', 'tagReportSection', 'exportCenterSection'].forEach(id => showReportEl(id, false));
         showReportEl('reportGenericPanel', false);
         if (tab.section) showReportEl(tab.section, true, 'block');
         isLabelMode = tab.key === 'labels';
@@ -2572,14 +2760,16 @@
         if (gPager) { gPager.innerHTML = ''; gPager.style.display = 'none'; }
         delete previewState['reportGeneric'];
         if (tab.exportLabel && tab.key !== 'log') {
-            renderReportGenericExport(tab.exportLabel, !!tab.section);
+            const exportLabel = tab.key === 'bookCatalog'
+                ? (bookCatalogMode === 'full' ? '📚 全圖名冊' : '📋 財產清冊')
+                : tab.exportLabel;
+            renderReportGenericExport(exportLabel, !!tab.section);
         }
         if (tab.key === 'labels') renderQRLabels();
-        if (tab.key === 'log') renderReportTable();
-        if (tab.key === 'queryHistory') populateQueryHistoryClasses();
+        if (tab.key === 'log') { populateLogClassFilter(); renderReportTable(); }
         if (tab.key === 'exportCenter') renderExportCenter();
         if (tab.key === 'overdue' || tab.key === 'overdueReturned') loadOverdueReport();
-        if (['inventoryAll', 'inventoryScrap', 'checkedOut', 'issues'].includes(tab.key)) runInventoryPreview();
+        if (['bookCatalog', 'inventoryScrap', 'checkedOut', 'issues'].includes(tab.key)) runInventoryPreview();
         if (!tab.section && tab.exportLabel) runReportPreview();
         document.querySelectorAll('.print-mode-btn').forEach(btn => {
             btn.innerText = isLabelMode ? '切換至：紀錄模式' : '切換至：標籤模式';
@@ -2598,11 +2788,11 @@
     function renderExportCenter() {
         const el = document.getElementById('exportCenterTable');
         if (!el) return;
-        let html = '<table><thead><tr><th style="text-align:left;">清單／報表</th><th>PDF</th><th>xlsx</th><th>CSV</th></tr></thead><tbody>';
+        let html = '<table><thead><tr><th style="text-align:left;">清單／報表</th><th style="text-align:center;">PDF</th><th style="text-align:center;">xlsx</th><th style="text-align:center;">CSV</th></tr></thead><tbody>';
         EXPORT_REPORTS.forEach((it, i) => {
             html += '<tr><td style="font-weight:600;">' + it.label + '</td>'
                 + ['pdf', 'xlsx', 'csv'].map(f =>
-                    '<td style="text-align:center;"><button onclick="exportCenterClick(' + i + ',\'' + f + '\')" style="padding:4px 10px; background:#607d8b; color:white; border:none; border-radius:4px; font-size:0.85rem;">' + f.toUpperCase() + '</button></td>'
+                    '<td style="text-align:center;"><button class="btn-export-fmt" onclick="exportCenterClick(' + i + ',\'' + f + '\')" style="padding:4px 10px; font-size:0.85rem;">' + f.toUpperCase() + '</button></td>'
                   ).join('')
                 + '</tr>';
         });
@@ -3694,6 +3884,29 @@
         instance.stop().then(finish).catch(finish);
     }
 
+    // 掃描 ISBN（10／13 碼）時，改用該 ISBN 查詢館藏，而不是當成財產條碼借還。
+    function normalizeIsbn(value) {
+        return String(value || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+    }
+    function isIsbnLike(value) {
+        const d = normalizeIsbn(value);
+        if (d.length === 13) return /^97[89]\d{10}$/.test(d);
+        if (d.length === 10) return /^\d{9}[\dX]$/.test(d);
+        return false;
+    }
+    async function showIsbnQueryResult(isbn) {
+        const normalized = normalizeIsbn(isbn);
+        changeTab('queryPage');
+        const input = document.getElementById('queryKeyword');
+        if (input) input.value = normalized;
+        const pub = document.getElementById('queryPublisher');
+        if (pub) pub.value = '';
+        await runBookQuery();
+        const msg = `✅ 已用 ISBN ${normalized} 查詢館藏`;
+        showScanStatus(msg, 'ok');
+        recordScanResult('ISBN 查詢', isbn, '', msg, true);
+    }
+
     // 掃描事件可能連續觸發，統一排入佇列依序處理，避免同一本書被同時借出兩次
     async function handleScanSuccess(raw) {
         const code = (raw || '').trim();
@@ -3746,7 +3959,14 @@
             return;
         }
         if (!(code.startsWith('borrow:') || code.startsWith('return:') || code.startsWith('reserve:') || code.startsWith('member:')) && isDuplicateScan(barcode)) return;
-        
+
+        // ISBN 條碼（書背 EAN／ISBN）：不是本館財產條碼時，直接顯示該 ISBN 的館藏查詢結果
+        if (!(code.startsWith('borrow:') || code.startsWith('return:') || code.startsWith('reserve:') || code.startsWith('member:')) &&
+            !bookDatabase[barcode] && isIsbnLike(barcode)) {
+            await showIsbnQueryResult(barcode);
+            return;
+        }
+
         // 借書模式：已選成員優先；若未選成員，自動以登入者本人借書
         if (mode === 'borrow') {
             const m = await resolveScanLoanMember();
@@ -4911,7 +5131,7 @@
         window.print();
     }
 
-    // --- 資料備份與匯出 ---
+    // --- 備份與還原 ---
     const APP_ID = '幼兒園圖書資訊管理系統';
 
     // 產生檔名用時間戳，例如 20260116-1530

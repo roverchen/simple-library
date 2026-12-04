@@ -1475,17 +1475,22 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _send_table_export(self, fmt, title, meta_lines, columns, rows,
-                           widths=None, landscape=False, base="報表", groups=None):
+                           widths=None, landscape=False, base="報表", groups=None,
+                           extra_tables=None, center_columns=None):
         """統一資料匯出：fmt = 'pdf' / 'xlsx' / 'csv'。
 
         rows 為字串／數值二維清單，順序對應 columns。
         groups 為可選的 [(組別標題, 該組 rows), ...]：PDF 依組別分段列印、
         xlsx 每組一個工作表、CSV 以組別標題列分隔（如圖書清冊依來源分類）。
+        extra_tables 為可選的 [{'title','columns','rows','widths'}, ...]：
+        主表後附加的小表（例如來源分類金額小計），可有自己的欄位。
+        center_columns 為可選的欄位名稱清單，PDF／xlsx 會將這些欄位置中。
         """
         fmt = (fmt or "pdf").lower()
         if fmt not in ("pdf", "xlsx", "csv", "json"):
             fmt = "pdf"
         stamp = datetime.now().strftime("%Y%m%d-%H%M")
+        extra_tables = [t for t in (extra_tables or []) if (t.get("columns") or [])]
 
         if fmt == "json":
             # 螢幕查詢預覽：回傳與 PDF／xlsx／CSV 相同的表格資料。
@@ -1503,6 +1508,15 @@ class Handler(SimpleHTTPRequestHandler):
                         "rows": [["" if v is None else str(v) for v in r] for r in g_rows],
                     }
                     for g_title, g_rows in groups
+                ]
+            if extra_tables:
+                payload["extraTables"] = [
+                    {
+                        "title": t.get("title") or "",
+                        "columns": [str(c) for c in (t.get("columns") or [])],
+                        "rows": [["" if v is None else str(v) for v in r] for r in (t.get("rows") or [])],
+                    }
+                    for t in extra_tables
                 ]
             self.send_json(payload)
             return
@@ -1523,6 +1537,13 @@ class Handler(SimpleHTTPRequestHandler):
                 writer.writerow(columns)
                 for r in g_rows:
                     writer.writerow(["" if v is None else str(v) for v in r])
+            for t in extra_tables:
+                writer.writerow([])
+                if t.get("title"):
+                    writer.writerow([t.get("title")])
+                writer.writerow(t.get("columns") or [])
+                for r in (t.get("rows") or []):
+                    writer.writerow(["" if v is None else str(v) for v in r])
             body = ("\ufeff" + output.getvalue()).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/csv; charset=utf-8")
@@ -1540,10 +1561,11 @@ class Handler(SimpleHTTPRequestHandler):
 
         if fmt == "xlsx":
             from openpyxl import Workbook
-            from openpyxl.styles import Font
+            from openpyxl.styles import Alignment, Font
             from openpyxl.utils import get_column_letter
 
             wb = Workbook()
+            center_cols = {i for i, c in enumerate(columns, 1) if c in set(center_columns or [])}
             # xlsx：每個組別一個工作表（無 groups 時單一工作表）
             xlsx_groups = groups if groups is not None else [(None, rows)]
             first = True
@@ -1571,11 +1593,16 @@ class Handler(SimpleHTTPRequestHandler):
                 row_i += 1
                 header_row = row_i
                 for j, col in enumerate(columns, 1):
-                    ws.cell(row=row_i, column=j, value=col).font = Font(bold=True)
+                    cell = ws.cell(row=row_i, column=j, value=col)
+                    cell.font = Font(bold=True)
+                    if j in center_cols:
+                        cell.alignment = Alignment(horizontal="center")
                 for r in g_rows:
                     row_i += 1
                     for j, v in enumerate(r, 1):
-                        ws.cell(row=row_i, column=j, value="" if v is None else v)
+                        cell = ws.cell(row=row_i, column=j, value="" if v is None else v)
+                        if j in center_cols:
+                            cell.alignment = Alignment(horizontal="center")
                 for j in range(1, len(columns) + 1):
                     width = max(
                         [len(str(columns[j - 1])) + 4]
@@ -1583,6 +1610,29 @@ class Handler(SimpleHTTPRequestHandler):
                     )
                     ws.column_dimensions[get_column_letter(j)].width = max(10, min(45, width * 1.6))
                 ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+            for t in extra_tables:
+                ex_cols = t.get("columns") or []
+                ex_rows = t.get("rows") or []
+                ws = wb.create_sheet(title=(t.get("title") or "附表")[:28])
+                row_i = 1
+                for line in SCHOOL_NAME_LINES:
+                    ws.cell(row=row_i, column=1, value=line)
+                    row_i += 1
+                c = ws.cell(row=row_i, column=1, value=(t.get("title") or "附表"))
+                c.font = Font(bold=True, size=14)
+                row_i += 2
+                for j, col in enumerate(ex_cols, 1):
+                    ws.cell(row=row_i, column=j, value=col).font = Font(bold=True)
+                for r in ex_rows:
+                    row_i += 1
+                    for j, v in enumerate(r, 1):
+                        ws.cell(row=row_i, column=j, value="" if v is None else v)
+                for j in range(1, len(ex_cols) + 1):
+                    width = max(
+                        [len(str(ex_cols[j - 1])) + 4]
+                        + [len(str(r[j - 1])) + 2 for r in ex_rows if j - 1 < len(r)]
+                    )
+                    ws.column_dimensions[get_column_letter(j)].width = max(10, min(45, width * 1.6))
             buf = io.BytesIO()
             wb.save(buf)
             self.send_xlsx(buf.getvalue(), "{}-{}.xlsx".format(base, stamp))
@@ -1593,7 +1643,8 @@ class Handler(SimpleHTTPRequestHandler):
             pdf_sections = [("{}（{} 筆）".format(g_title, len(g_rows)), g_rows)
                             for g_title, g_rows in groups]
         body = build_table_pdf(title, meta_lines, columns, rows,
-                               widths=widths, landscape=landscape, sections=pdf_sections)
+                               widths=widths, landscape=landscape, sections=pdf_sections,
+                               extra_tables=extra_tables, center_columns=center_columns)
         self.send_pdf(body, "{}-{}.pdf".format(base, stamp))
 
     @staticmethod
@@ -3057,6 +3108,7 @@ class Handler(SimpleHTTPRequestHandler):
         page_size = max(1, min(500, page_size))
 
         teacher = (query.get("teacher") or [""])[0].strip()
+        class_name = (query.get("className") or [""])[0].strip()
         year = (query.get("year") or [""])[0].strip()
         school_year = (query.get("schoolYear") or [""])[0].strip()
         conditions = []
@@ -3064,6 +3116,9 @@ class Handler(SimpleHTTPRequestHandler):
         if teacher:
             conditions.append("user_name = ?")
             params.append(teacher)
+        if class_name:
+            conditions.append("class_name = ?")
+            params.append(class_name)
         if year:
             conditions.append("occurred_at LIKE ?")
             params.append(year + "%")
@@ -3083,6 +3138,13 @@ class Handler(SimpleHTTPRequestHandler):
         total = conn.execute(
             "SELECT COUNT(*) FROM loan_logs" + where_sql, params
         ).fetchone()[0]
+        borrow_count, return_count = conn.execute(
+            "SELECT "
+            "SUM(CASE WHEN action = '借書' THEN 1 ELSE 0 END), "
+            "SUM(CASE WHEN action = '還書' THEN 1 ELSE 0 END) "
+            "FROM loan_logs" + where_sql,
+            params,
+        ).fetchone()
         pages = max(1, math.ceil(total / page_size))
         page = min(page, pages)
         offset = (page - 1) * page_size
@@ -3094,6 +3156,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json({
             "logs": [log_json(r) for r in rows],
             "total": total,
+            "totalBorrows": borrow_count or 0,
+            "totalReturns": return_count or 0,
             "page": page,
             "pages": pages,
             "pageSize": page_size,
@@ -3183,6 +3247,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def api_report_logs_pdf(self, conn, query):
         teacher = (query.get("teacher") or [""])[0].strip()
+        class_name = (query.get("className") or [""])[0].strip()
         year = (query.get("year") or [""])[0].strip()
         school_year = (query.get("schoolYear") or [""])[0].strip()
         conditions = []
@@ -3191,7 +3256,11 @@ class Handler(SimpleHTTPRequestHandler):
         if teacher:
             conditions.append("l.user_name = ?")
             params.append(teacher)
-            meta.append("老師：{}".format(teacher))
+            meta.append("姓名：{}".format(teacher))
+        if class_name:
+            conditions.append("l.class_name = ?")
+            params.append(class_name)
+            meta.append("班級：{}".format(class_name))
         if year:
             conditions.append("l.occurred_at LIKE ?")
             params.append(year + "%")
@@ -3217,6 +3286,12 @@ class Handler(SimpleHTTPRequestHandler):
         ] for r in rows]
         meta.insert(0, "列印時間：{}".format(datetime.now().strftime("%Y/%m/%d %H:%M")))
         meta.append("共 {} 筆".format(len(rows)))
+        meta.append(
+            "借書 {} 次／還書 {} 次".format(
+                sum(1 for r in rows if r["action"] == "借書"),
+                sum(1 for r in rows if r["action"] == "還書"),
+            )
+        )
         self._send_table_export(
             self._export_format(query), "借閱歷史紀錄", meta,
             ["時間", "姓名", "書名", "財產編號", "動作"], table,
@@ -3227,12 +3302,16 @@ class Handler(SimpleHTTPRequestHandler):
     def _inventory_rows(self, conn, query, kind):
         date_from = (query.get("dateFrom") or [""])[0].strip()
         date_to = (query.get("dateTo") or [""])[0].strip()
+        source = (query.get("source") or [""])[0].strip()
         range_col = "scrap_date" if kind == "scrap" else "purchase_date"
         conds, params = [], []
         if kind == "scrap":
             conds.append("status = '報廢'")
         else:
             conds.append("status != '報廢'")
+        if source:
+            conds.append("source = ?")
+            params.append(source)
         if date_from or date_to:
             def roc(s, label):
                 text = s.replace("-", "/")
@@ -3255,8 +3334,8 @@ class Handler(SimpleHTTPRequestHandler):
                 params.append(roc(date_to, "結束日期"))
         where = " WHERE " + " AND ".join(conds)
         return conn.execute(
-            "SELECT asset_id, title, publisher, price, quantity, total_amount, purchase_date, keeper, "
-            "confirm_note, inventory_date, scrap_date, remarks, call_no, loaned_to, status "
+            "SELECT asset_id, title, publisher, category, source, price, quantity, total_amount, useful_life, "
+            "purchase_date, keeper, confirm_note, inventory_date, scrap_date, remarks, call_no, loaned_to, status "
             "FROM books" + where + " ORDER BY asset_id, barcode",
             params,
         ).fetchall()
@@ -3268,34 +3347,62 @@ class Handler(SimpleHTTPRequestHandler):
         title = "報廢清冊" if kind == "scrap" else "財產清冊"
         rows = self._inventory_rows(conn, query, kind)
         table = []
+        total_sum = 0
+        source_totals = {}
         for r in rows:
             price = r["price"] or 0
             qty = r["quantity"] or 1
             total_amount = (r["total_amount"] if r["total_amount"] is not None else price * qty) or 0
+            total_sum += total_amount
+            useful_life = r["useful_life"] if r["useful_life"] is not None else 1
             base = [
-                r["asset_id"], r["title"], r["publisher"] or "", str(total_amount),
+                r["asset_id"], r["title"], r["publisher"] or "", "{:,}".format(total_amount), str(useful_life),
                 r["purchase_date"] or "", r["keeper"] or "",
                 r["confirm_note"] or "", r["inventory_date"] or "",
             ]
             if kind == "scrap":
                 base.append(r["scrap_date"] or "")
+            else:
+                source_label = (r["source"] or "").strip() or "未分類"
+                entry = source_totals.setdefault(source_label, [0, 0])
+                entry[0] += 1
+                entry[1] += total_amount
             table.append(base)
+        # 最後一列標記總金額
+        total_row = ["合計", "", "", "{:,}".format(total_sum), "", "", "", "", ""]
+        if kind == "scrap":
+            total_row.append("")
+        table.append(total_row)
+
+        source = (query.get("source") or [""])[0].strip()
         meta = [
             "列印時間：{}".format(datetime.now().strftime("%Y/%m/%d %H:%M")),
+            "來源分類：{}".format(source or "全部"),
             "共 {} 筆".format(len(rows)),
+            "總金額：{:,} 元".format(total_sum),
         ]
+        extra_tables = None
         if kind == "scrap":
-            columns = ["財產編號", "書名", "出版社", "金額",
+            columns = ["財產編號", "書名", "出版社", "金額", "使用年限",
                        "書籍購入日期", "保管人", "確認", "盤點日期", "報廢日期"]
-            widths = [0.13, 0.22, 0.11, 0.09, 0.11, 0.09, 0.08, 0.09, 0.09]
+            widths = [0.13, 0.2, 0.1, 0.08, 0.07, 0.11, 0.08, 0.07, 0.08, 0.08]
         else:
-            columns = ["財產編號", "書名", "出版社", "金額",
+            columns = ["財產編號", "書名", "出版社", "金額", "使用年限",
                        "書籍購入日期", "保管人", "確認", "盤點日期"]
-            widths = [0.14, 0.24, 0.12, 0.1, 0.12, 0.1, 0.09, 0.1]
+            widths = [0.14, 0.22, 0.11, 0.09, 0.08, 0.12, 0.09, 0.08, 0.09]
+            sub_rows = [[src, str(v[0]), "{:,}".format(v[1])] for src, v in sorted(source_totals.items())]
+            sub_rows.append(["合計", str(len(rows)), "{:,}".format(total_sum)])
+            extra_tables = [{
+                "title": "來源分類金額小計",
+                "columns": ["來源分類", "筆數", "金額小計"],
+                "rows": sub_rows,
+                "widths": [0.5, 0.2, 0.3],
+            }]
         self._send_table_export(
             self._export_format(query), title, meta,
             columns, table,
             widths=widths, landscape=True, base=title,
+            extra_tables=extra_tables,
         )
 
     def api_report_checked_out_pdf(self, conn, query):
@@ -3312,10 +3419,10 @@ class Handler(SimpleHTTPRequestHandler):
             "共 {} 筆".format(len(rows)),
         ]
         self._send_table_export(
-            self._export_format(query), "圖書已借出清單", meta,
+            self._export_format(query), "圖書已借未還清單", meta,
             ["財產編號", "書名", "存放櫃位", "班級", "借閱人", "應還日期"], table,
             widths=[0.14, 0.3, 0.16, 0.12, 0.12, 0.16],
-            base="已借出清單",
+            base="已借未還清單",
         )
 
     def api_report_full_catalog_pdf(self, conn, query):
@@ -3363,16 +3470,18 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     def api_report_callno_catalog_pdf(self, conn, query):
-        """存放櫃位清冊：以存放櫃位排序的書籍清冊（僅有存放櫃位之書籍）。"""
+        """存放櫃位清冊：以存放櫃位排序的書籍清冊；未填櫃位時列出全部書籍。"""
         call_no_filter = (query.get("callNo") or query.get("call_no") or [""])[0].strip()
-        conditions = ["call_no != ''"]
+        conditions = []
         params = []
         if call_no_filter:
             conditions.append("call_no LIKE ?")
             params.append("%" + call_no_filter + "%")
+        where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
         rows = conn.execute(
             "SELECT asset_id, title, call_no, category, status, loaned_to, loan_class, due_at "
-            "FROM books WHERE " + " AND ".join(conditions) + " ORDER BY call_no, asset_id",
+            "FROM books" + where_sql +
+            " ORDER BY CASE WHEN call_no = '' THEN 1 ELSE 0 END, call_no, asset_id",
             params,
         ).fetchall()
         table = []
@@ -3424,10 +3533,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         canvas = Image.new("RGB", (total_w, total_h), "white")
         draw = ImageDraw.Draw(canvas)
-        try:
-            font = ImageFont.truetype("/System/Library/Fonts/PingFang.ttc", 32)
-        except Exception:
-            font = ImageFont.load_default()
+        font = self._pil_cjk_font(32)
 
         y = margin
         for i, (pil_img, (label, _text)) in enumerate(zip(qr_pils, commands)):
@@ -3451,20 +3557,33 @@ class Handler(SimpleHTTPRequestHandler):
 
     def api_report_publisher_stats_pdf(self, conn, query):
         """出版社統計：按出版社統計館藏複本數與借閱次數（6.x）。"""
+        publisher = (query.get("publisher") or [""])[0].strip()
+        book_where = "publisher != '' AND status != '報廢'"
+        book_params = []
+        if publisher:
+            book_where += " AND publisher = ?"
+            book_params.append(publisher)
         # 館藏複本數（不含報廢）
         book_rows = conn.execute(
             "SELECT publisher, COUNT(*) AS n "
-            "FROM books WHERE publisher != '' AND status != '報廢' "
-            "GROUP BY publisher ORDER BY n DESC, publisher"
+            "FROM books WHERE " + book_where +
+            " GROUP BY publisher ORDER BY n DESC, publisher",
+            book_params,
         ).fetchall()
         book_map = {r["publisher"]: r["n"] for r in book_rows}
 
         # 借閱次數（所有歷史紀錄）
+        loan_where = "l.action = '借書' AND b.publisher != ''"
+        loan_params = []
+        if publisher:
+            loan_where += " AND b.publisher = ?"
+            loan_params.append(publisher)
         loan_rows = conn.execute(
             "SELECT b.publisher, COUNT(*) AS n "
             "FROM loan_logs l JOIN books b ON b.barcode = l.barcode "
-            "WHERE l.action = '借書' AND b.publisher != '' "
-            "GROUP BY b.publisher ORDER BY n DESC, b.publisher"
+            "WHERE " + loan_where +
+            " GROUP BY b.publisher ORDER BY n DESC, b.publisher",
+            loan_params,
         ).fetchall()
         loan_map = {r["publisher"]: r["n"] for r in loan_rows}
 
@@ -3481,6 +3600,7 @@ class Handler(SimpleHTTPRequestHandler):
             table.append([p, str(bc), str(lc)])
         meta = [
             "列印時間：{}".format(datetime.now().strftime("%Y/%m/%d %H:%M")),
+            "出版社：{}".format(publisher or "全部"),
             "館藏複本總數：{} 本".format(total_books),
             "借閱總次數：{} 次".format(total_loans),
         ]
@@ -3489,6 +3609,7 @@ class Handler(SimpleHTTPRequestHandler):
             ["出版社", "館藏複本數", "借閱次數"], table,
             widths=[0.4, 0.3, 0.3],
             base="出版社統計",
+            center_columns=["館藏複本數", "借閱次數"],
         )
 
     def api_report_issues_pdf(self, conn, query):
@@ -3862,6 +3983,30 @@ class Handler(SimpleHTTPRequestHandler):
     # ------------------------------------------------------------------
     # 大批：QR Code 條碼名冊（從 docs/*.xlsx 讀取，不進版控）
     # ------------------------------------------------------------------
+    def _pil_cjk_font(self, size, index=0):
+        from PIL import ImageFont
+        candidates = [
+            "/System/Library/Fonts/PingFang.ttc",
+            "/System/Library/Fonts/STHeiti Light.ttc",
+            "/System/Library/Fonts/STHeiti Medium.ttc",
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/Library/Fonts/Arial Unicode.ttf",
+            "/System/Library/Fonts/Supplemental/Songti.ttc",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        ]
+        for p in candidates:
+            if not os.path.exists(p):
+                continue
+            try:
+                return ImageFont.truetype(p, size, index=index)
+            except Exception:
+                try:
+                    return ImageFont.truetype(p, size)
+                except Exception:
+                    pass
+        return ImageFont.load_default()
+
     def _qr_png_bytes(self, text, module_size=5, border=2):
         matrix, _v, _size, _ec, _mask = qr_encode(text, "M")
         return qr_png(matrix, module_size=module_size, border=border)
@@ -3896,12 +4041,8 @@ class Handler(SimpleHTTPRequestHandler):
             page_items = items[page_start:page_start + per_page]
             img = Image.new("RGB", (int(page_w_pt), int(page_h_pt)), "white")
             draw = ImageDraw.Draw(img)
-            try:
-                font = ImageFont.truetype("/System/Library/Fonts/" + font_name, int(14 * MM_TO_PT))
-                font_small = ImageFont.truetype("/System/Library/Fonts/" + font_name, int(10 * MM_TO_PT))
-            except Exception:
-                font = ImageFont.load_default()
-                font_small = ImageFont.load_default()
+            font = self._pil_cjk_font(int(12 * MM_TO_PT))
+            font_small = self._pil_cjk_font(int(9 * MM_TO_PT))
 
             idx = 0
             for r in range(rows):
@@ -3922,11 +4063,16 @@ class Handler(SimpleHTTPRequestHandler):
                     qr_img = qr_img.resize((int(qr_display_w), int(qr_display_h)))
                     img.paste(qr_img, (int(x + (label_w_pt - qr_display_w) / 2), int(y + 10)))
 
+                    def _centered_x(text, fnt):
+                        bbox = draw.textbbox((0, 0), text, font=fnt)
+                        tw = bbox[2] - bbox[0]
+                        return int(x + max(2, (label_w_pt - tw) / 2))
+
                     # 條碼文字（上方小字）
-                    draw.text((int(x + 5), int(y + qr_display_h + 12)),
+                    draw.text((_centered_x(barcode, font_small), int(y + qr_display_h + 12)),
                               barcode, font=font_small, fill="black")
                     # 姓名（下方大字）
-                    draw.text((int(x + 5), int(y + qr_display_h + 30)),
+                    draw.text((_centered_x(name, font), int(y + qr_display_h + 30)),
                               name, font=font, fill="black")
                     idx += 1
 
@@ -3939,29 +4085,20 @@ class Handler(SimpleHTTPRequestHandler):
         return buf.getvalue()
 
     def api_report_inventory_qr_pdf(self, conn, query):
-        """書籍財產清單條碼名冊（QR）：從資料庫 books 讀取，依加入系統日期篩選。"""
+        """書籍財產清單條碼名冊（QR）：從資料庫 books 讀取，依財產編號範圍篩選。"""
         import io
         from PIL import Image, ImageDraw, ImageFont
 
-        date_from = (query.get("dateFrom") or [""])[0].strip().replace("-", "/")
-        date_to = (query.get("dateTo") or [""])[0].strip().replace("-", "/")
+        code_from = (query.get("codeFrom") or [""])[0].strip()
+        code_to = (query.get("codeTo") or [""])[0].strip()
         conditions = []
         params = []
-        if date_from:
-            m = re.fullmatch(r"(\d{4})/(\d{2})/(\d{2})", date_from)
-            if not m:
-                raise ApiError(400, "起始日期格式錯誤（請用 西元/月/日）")
-            y, mo, d = (int(g) for g in m.groups())
-            conditions.append("created_at >= ?")
-            params.append("{:04d}-{:02d}-{:02d} 00:00:00".format(y, mo, d))
-        if date_to:
-            m = re.fullmatch(r"(\d{4})/(\d{2})/(\d{2})", date_to)
-            if not m:
-                raise ApiError(400, "結束日期格式錯誤（請用 西元/月/日）")
-            y, mo, d = (int(g) for g in m.groups())
-            nxt = datetime(y, mo, d) + timedelta(days=1)
-            conditions.append("created_at < ?")
-            params.append(nxt.strftime("%Y-%m-%d %H:%M:%S"))
+        if code_from:
+            conditions.append("asset_id >= ?")
+            params.append(code_from)
+        if code_to:
+            conditions.append("asset_id <= ?")
+            params.append(code_to)
         where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
         rows = conn.execute(
             "SELECT barcode, asset_id, created_at FROM books" + where_sql +
@@ -3989,23 +4126,14 @@ class Handler(SimpleHTTPRequestHandler):
         if class_filter:
             where += " AND c.name = ?"
             params.append(class_filter)
-        date_from = (query.get("dateFrom") or [""])[0].strip().replace("-", "/")
-        date_to = (query.get("dateTo") or [""])[0].strip().replace("-", "/")
-        if date_from:
-            m = re.fullmatch(r"(\d{4})/(\d{2})/(\d{2})", date_from)
-            if not m:
-                raise ApiError(400, "起始日期格式錯誤（請用 西元/月/日）")
-            y, mo, d = (int(g) for g in m.groups())
-            where += " AND u.created_at >= ?"
-            params.append("{:04d}-{:02d}-{:02d} 00:00:00".format(y, mo, d))
-        if date_to:
-            m = re.fullmatch(r"(\d{4})/(\d{2})/(\d{2})", date_to)
-            if not m:
-                raise ApiError(400, "結束日期格式錯誤（請用 西元/月/日）")
-            y, mo, d = (int(g) for g in m.groups())
-            nxt = datetime(y, mo, d) + timedelta(days=1)
-            where += " AND u.created_at < ?"
-            params.append(nxt.strftime("%Y-%m-%d %H:%M:%S"))
+        code_from = (query.get("codeFrom") or [""])[0].strip()
+        code_to = (query.get("codeTo") or [""])[0].strip()
+        if code_from:
+            where += " AND u.barcode >= ?"
+            params.append(code_from)
+        if code_to:
+            where += " AND u.barcode <= ?"
+            params.append(code_to)
         rows = conn.execute(
             "SELECT u.username, u.barcode, u.name, c.name AS class_name, c.sort_order, c.id "
             "FROM users u LEFT JOIN classes c ON c.id = u.class_id "
@@ -4047,18 +4175,14 @@ class Handler(SimpleHTTPRequestHandler):
                 page_students = students[page_start:page_start + per_page]
                 img = Image.new("RGB", (int(page_w_pt), int(page_h_pt)), "white")
                 draw = ImageDraw.Draw(img)
-                try:
-                    font = ImageFont.truetype("/System/Library/Fonts/PingFang.ttc", int(13 * MM_TO_PT))
-                    font_small = ImageFont.truetype("/System/Library/Fonts/PingFang.ttc", int(10 * MM_TO_PT))
-                    font_title = ImageFont.truetype("/System/Library/Fonts/PingFang.ttc", int(16 * MM_TO_PT))
-                except Exception:
-                    font = ImageFont.load_default()
-                    font_small = ImageFont.load_default()
-                    font_title = ImageFont.load_default()
+                font = self._pil_cjk_font(int(11 * MM_TO_PT))
+                font_small = self._pil_cjk_font(int(9 * MM_TO_PT))
+                font_title = self._pil_cjk_font(int(14 * MM_TO_PT))
 
                 # 標題
                 title = "{} 班學生條碼名冊".format(class_name)
-                draw.text((int(margin_pt), int(margin_pt / 2)), title, font=font_title, fill="black")
+                tb = draw.textbbox((0, 0), title, font=font_title)
+                draw.text((int((page_w_pt - (tb[2]-tb[0])) / 2), int(margin_pt / 2)), title, font=font_title, fill="black")
 
                 idx = 0
                 for rr in range(rows_per_page):
@@ -4076,9 +4200,12 @@ class Handler(SimpleHTTPRequestHandler):
                         qr_img = qr_img.resize((int(qr_display_w), int(qr_display_w)))
                         img.paste(qr_img, (int(x + (label_w_pt - qr_display_w) / 2), int(y + 8)))
 
-                        draw.text((int(x + 3), int(y + qr_display_w + 10)),
+                        def _cx(text, fnt):
+                            bb = draw.textbbox((0, 0), text, font=fnt)
+                            return int(x + max(2, (label_w_pt - (bb[2]-bb[0])) / 2))
+                        draw.text((_cx(barcode, font_small), int(y + qr_display_w + 10)),
                                   barcode, font=font_small, fill="black")
-                        draw.text((int(x + 3), int(y + qr_display_w + 25)),
+                        draw.text((_cx(name, font), int(y + qr_display_w + 25)),
                                   name, font=font, fill="black")
                         idx += 1
 
@@ -4101,23 +4228,14 @@ class Handler(SimpleHTTPRequestHandler):
 
         conditions = ["active = 1", "role = 'teacher'", "barcode <> ''"]
         params = []
-        date_from = (query.get("dateFrom") or [""])[0].strip().replace("-", "/")
-        date_to = (query.get("dateTo") or [""])[0].strip().replace("-", "/")
-        if date_from:
-            m = re.fullmatch(r"(\d{4})/(\d{2})/(\d{2})", date_from)
-            if not m:
-                raise ApiError(400, "起始日期格式錯誤（請用 西元/月/日）")
-            y, mo, d = (int(g) for g in m.groups())
-            conditions.append("created_at >= ?")
-            params.append("{:04d}-{:02d}-{:02d} 00:00:00".format(y, mo, d))
-        if date_to:
-            m = re.fullmatch(r"(\d{4})/(\d{2})/(\d{2})", date_to)
-            if not m:
-                raise ApiError(400, "結束日期格式錯誤（請用 西元/月/日）")
-            y, mo, d = (int(g) for g in m.groups())
-            nxt = datetime(y, mo, d) + timedelta(days=1)
-            conditions.append("created_at < ?")
-            params.append(nxt.strftime("%Y-%m-%d %H:%M:%S"))
+        code_from = (query.get("codeFrom") or [""])[0].strip()
+        code_to = (query.get("codeTo") or [""])[0].strip()
+        if code_from:
+            conditions.append("barcode >= ?")
+            params.append(code_from)
+        if code_to:
+            conditions.append("barcode <= ?")
+            params.append(code_to)
         rows = conn.execute(
             "SELECT barcode, name FROM users WHERE " + " AND ".join(conditions) +
             " ORDER BY barcode", params,
@@ -4147,17 +4265,13 @@ class Handler(SimpleHTTPRequestHandler):
             page_teachers = teachers[page_start:page_start + per_page]
             img = Image.new("RGB", (int(page_w_pt), int(page_h_pt)), "white")
             draw = ImageDraw.Draw(img)
-            try:
-                font = ImageFont.truetype("/System/Library/Fonts/PingFang.ttc", int(13 * MM_TO_PT))
-                font_small = ImageFont.truetype("/System/Library/Fonts/PingFang.ttc", int(10 * MM_TO_PT))
-                font_title = ImageFont.truetype("/System/Library/Fonts/PingFang.ttc", int(16 * MM_TO_PT))
-            except Exception:
-                font = ImageFont.load_default()
-                font_small = ImageFont.load_default()
-                font_title = ImageFont.load_default()
+            font = self._pil_cjk_font(int(11 * MM_TO_PT))
+            font_small = self._pil_cjk_font(int(9 * MM_TO_PT))
+            font_title = self._pil_cjk_font(int(14 * MM_TO_PT))
 
-            draw.text((int(margin_pt), int(margin_pt / 2)),
-                      "全園老師條碼名冊（不含系統管理者）", font=font_title, fill="black")
+            title = "全園老師條碼名冊（不含系統管理者）"
+            tb = draw.textbbox((0, 0), title, font=font_title)
+            draw.text((int((page_w_pt - (tb[2]-tb[0])) / 2), int(margin_pt / 2)), title, font=font_title, fill="black")
 
             idx = 0
             for rr in range(rows_per_page):
@@ -4174,9 +4288,12 @@ class Handler(SimpleHTTPRequestHandler):
                     qr_img = qr_img.resize((int(qr_display_w), int(qr_display_w)))
                     img.paste(qr_img, (int(x + (label_w_pt - qr_display_w) / 2), int(y + 8)))
 
-                    draw.text((int(x + 3), int(y + qr_display_w + 10)),
+                    def _cx(text, fnt):
+                        bb = draw.textbbox((0, 0), text, font=fnt)
+                        return int(x + max(2, (label_w_pt - (bb[2]-bb[0])) / 2))
+                    draw.text((_cx(barcode, font_small), int(y + qr_display_w + 10)),
                               barcode, font=font_small, fill="black")
-                    draw.text((int(x + 3), int(y + qr_display_w + 25)),
+                    draw.text((_cx(name, font), int(y + qr_display_w + 25)),
                               name, font=font, fill="black")
                     idx += 1
 
@@ -4399,7 +4516,12 @@ class Handler(SimpleHTTPRequestHandler):
             teacher_term_end = get_setting(conn, "term_teacher_end", "")
             if teacher_term_end:
                 try:
-                    due_at = datetime.strptime(teacher_term_end, "%Y-%m-%d").strftime("%Y/%m/%d 23:59:59")
+                    term_end_dt = datetime.strptime(teacher_term_end, "%Y-%m-%d")
+                    # 學期結束日已過期時，退回借閱天數，避免借出即逾期
+                    if term_end_dt.date() < datetime.now().date():
+                        due_at = None
+                    else:
+                        due_at = term_end_dt.strftime("%Y/%m/%d 23:59:59")
                 except ValueError:
                     due_at = None
             else:

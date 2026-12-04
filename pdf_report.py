@@ -442,13 +442,17 @@ def _split_school_name(name):
 SCHOOL_NAME_LINES = _split_school_name(SCHOOL_FULL_NAME)
 
 def build_table_pdf(title, meta_lines, columns, rows, widths=None, landscape=False,
-                    font_path=DEFAULT_FONT, sections=None):
+                    font_path=DEFAULT_FONT, sections=None, extra_tables=None,
+                    center_columns=None):
     """產生 PDF bytes。
 
     columns: 欄位標題清單
     rows:    每列為字串清單，順序對應 columns
     sections: 可選 [(組別標題, 該組 rows), ...]；提供時依組別分段列印，
               各段有自己的小標題列並重複表頭（未提供時整份為單一段落）。
+    extra_tables: 可選 [{'title','columns','rows','widths'}, ...]；在主表之後
+              另起新頁列印的小表（例如來源分類金額小計），可有自己的欄位。
+    center_columns: 可選的欄位名稱清單，這些欄位的表頭與內容置中對齊。
     widths:  各欄寬度比例（預設平均）
     """
     page_width, page_height = A4_LANDSCAPE if landscape else A4_PORTRAIT
@@ -481,14 +485,16 @@ def build_table_pdf(title, meta_lines, columns, rows, widths=None, landscape=Fal
 
     header_lines = [_wrap(col, canvas, header_size, w - cell_pad * 2) for col, w in zip(columns, widths)]
     header_height = max(len(lines) for lines in header_lines) * line_height + cell_pad * 2
+    center_set = set(center_columns or [])
 
     def draw_header(canvas, y):
         canvas.rect(margin, y, usable, header_height, fill=(0.92, 0.92, 0.92))
         x = margin
-        for lines, w in zip(header_lines, widths):
+        for idx, (lines, w) in enumerate(zip(header_lines, widths)):
             ty = y + cell_pad + header_size * 0.9
             for line in lines:
-                canvas.text(x + cell_pad, ty, line, size=header_size)
+                tx = x + (w - canvas.measure(line, header_size)) / 2 if columns[idx] in center_set else x + cell_pad
+                canvas.text(tx, ty, line, size=header_size)
                 ty += line_height
             canvas.line(x, y, x, y + header_height, width=0.5)
             x += w
@@ -510,10 +516,11 @@ def build_table_pdf(title, meta_lines, columns, rows, widths=None, landscape=Fal
                 y = draw_header(canvas, y)
 
             x = margin
-            for lines, w in zip(wrapped, widths):
+            for idx, (lines, w) in enumerate(zip(wrapped, widths)):
                 ty = y + cell_pad + font_size * 0.9
                 for line in lines:
-                    canvas.text(x + cell_pad, ty, line, size=font_size)
+                    tx = x + (w - canvas.measure(line, font_size)) / 2 if columns[idx] in center_set else x + cell_pad
+                    canvas.text(tx, ty, line, size=font_size)
                     ty += line_height
                 canvas.line(x, y, x, y + row_height, width=0.35, color=(0.45, 0.45, 0.45))
                 x += w
@@ -540,6 +547,65 @@ def build_table_pdf(title, meta_lines, columns, rows, widths=None, landscape=Fal
     if not has_data:
         y += 24
         canvas.text(margin, y, "（目前沒有資料）", size=10, color=(0.4, 0.4, 0.4))
+
+    # 額外小表：另起新頁，各表可有自己的欄位與欄寬（例如分類金額小計）
+    for extra in (extra_tables or []):
+        ex_columns = [str(c) for c in (extra.get("columns") or [])]
+        if not ex_columns:
+            continue
+        ex_rows = extra.get("rows") or []
+        ex_title = extra.get("title") or ""
+        ex_widths = extra.get("widths")
+        ex_page_width, ex_page_height = (A4_LANDSCAPE if extra.get("landscape", landscape) else A4_PORTRAIT)
+        ex_usable = ex_page_width - margin * 2
+        ex_bottom = ex_page_height - 46
+        lw = ex_widths or [1.0 / len(ex_columns)] * len(ex_columns)
+        wsum = sum(lw) or 1
+        lw = [w / wsum * ex_usable for w in lw]
+
+        canvas = doc.add_page(ex_page_width, ex_page_height)
+        y = margin + 10
+        if ex_title:
+            sec_h = 22
+            canvas.rect(margin, y, ex_usable, sec_h, fill=(0.84, 0.87, 0.94))
+            canvas.text(margin + 6, y + cell_pad + font_size, ex_title, size=font_size + 1.5)
+            y += sec_h
+        ex_header_lines = [_wrap(col, canvas, header_size, w - cell_pad * 2) for col, w in zip(ex_columns, lw)]
+        ex_header_height = max(len(lines) for lines in ex_header_lines) * line_height + cell_pad * 2
+
+        def draw_ex_header(cv, yy):
+            cv.rect(margin, yy, ex_usable, ex_header_height, fill=(0.92, 0.92, 0.92))
+            xx = margin
+            for lines, w in zip(ex_header_lines, lw):
+                ty = yy + cell_pad + header_size * 0.9
+                for line in lines:
+                    cv.text(xx + cell_pad, ty, line, size=header_size)
+                    ty += line_height
+                cv.line(xx, yy, xx, yy + ex_header_height, width=0.5)
+                xx += w
+            cv.line(margin + ex_usable, yy, margin + ex_usable, yy + ex_header_height, width=0.5)
+            cv.line(margin, yy + ex_header_height, margin + ex_usable, yy + ex_header_height, width=0.5)
+            return yy + ex_header_height
+
+        y = draw_ex_header(canvas, y)
+        for row in ex_rows:
+            wrapped = [_wrap(cell, canvas, font_size, w - cell_pad * 2) for cell, w in zip(row, lw)]
+            row_height = max(len(lines) for lines in wrapped) * line_height + cell_pad * 2
+            if y + row_height > ex_bottom:
+                canvas = doc.add_page(ex_page_width, ex_page_height)
+                y = margin + 10
+                y = draw_ex_header(canvas, y)
+            xx = margin
+            for lines, w in zip(wrapped, lw):
+                ty = y + cell_pad + font_size * 0.9
+                for line in lines:
+                    canvas.text(xx + cell_pad, ty, line, size=font_size)
+                    ty += line_height
+                canvas.line(xx, y, xx, y + row_height, width=0.35, color=(0.45, 0.45, 0.45))
+                xx += w
+            canvas.line(margin + ex_usable, y, margin + ex_usable, y + row_height, width=0.35, color=(0.45, 0.45, 0.45))
+            canvas.line(margin, y + row_height, margin + ex_usable, y + row_height, width=0.35, color=(0.45, 0.45, 0.45))
+            y += row_height
 
     # 頁尾
     total_pages = len(doc.pages)
