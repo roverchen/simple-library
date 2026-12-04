@@ -398,9 +398,6 @@
     <div id="managePage" class="page">
         <div class="input-group">
             <input type="text" id="bookManageSearchInput" placeholder="🔍 搜尋書名／財產編號／存放櫃位／ISBN 關鍵字" oninput="searchBooks();" style="padding:10px; border:1px solid #ccc; border-radius:8px; font-size:1rem; width:100%;">
-            <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.95rem; color:#555; cursor:pointer;">
-                <input type="checkbox" id="bookOnlyReserved" style="width:auto; margin:0;" onchange="searchBooks();"> 只看有預約的書
-            </label>
         </div>
         <div id="manageActionGrid" class="action-grid">
             <button onclick="openNewBookModal()" class="btn-main" style="background:var(--primary); grid-column: span 2;">➕ 新增圖書（自動編號）</button>
@@ -5071,36 +5068,6 @@
         }
     }
 
-    function generateCommandQR() {
-        const barcodeInput = document.getElementById('cmdQRBarcode');
-        const barcode = (barcodeInput && barcodeInput.value) || '';
-        if (!barcode) { showScanStatus('❌ 請先輸入欲執行的條碼（如 borrow:12345）', 'err'); return; }
-        const text = /^(borrow|return|reserve):/.test(barcode) ? barcode : 'borrow:' + barcode;
-        const box = document.getElementById('commandQRPreview');
-        box.innerHTML = '<div id="cmdQRCanvas" style="display:inline-block;"></div>';
-        const el = document.getElementById('cmdQRCanvas');
-        try {
-            new QRCode(el, { text, width: 200, height: 200, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
-        } catch (err) {
-            box.innerHTML = `<div style="color:#c62828;">QR 產生失敗：${escapeHtml(err.message)}</div>`;
-            return;
-        }
-        let tries = 0;
-        const timer = setInterval(() => {
-            const canvas = el.querySelector('canvas');
-            if (canvas) {
-                clearInterval(timer);
-                const img = document.createElement('img');
-                img.src = canvas.toDataURL('image/png');
-                img.style.width = '200px';
-                img.style.border = '1px solid #ccc';
-                box.innerHTML = '';
-                box.appendChild(img);
-            }
-            if (++tries > 50) clearInterval(timer);
-        }, 50);
-    }
-
     function printMemberQRList() {
         const sel = document.getElementById('memberQRClass');
         const className = sel ? sel.value : '';
@@ -5443,12 +5410,7 @@
         tbody.innerHTML = '<tr><td colspan="4" style="color:#666;">載入中…</td></tr>';
         try {
             const data = await api('GET', '/api/books/search?keyword=' + encodeURIComponent(keyword));
-            const onlyReserved = document.getElementById('bookOnlyReserved');
             let list = data.books || [];
-            if (onlyReserved && onlyReserved.checked) {
-                list = list.filter(b => Number(b.reservationCount || 0) > 0 ||
-                    (b.copies || []).some(c => Number(c.reservationCount || 0) > 0));
-            }
             tbody.innerHTML = list.length
                 ? list.map(b => {
                     const copies = b.copies || [];
@@ -5662,6 +5624,11 @@
 
     document.getElementById('memberImportFile').addEventListener('change', function (e) { handleMemberImportFile(e.target); });
     document.getElementById('bookImportFile').addEventListener('change', function (e) { handleBookImportFile(e.target); });
+</script>
+
+</body>
+</html>
+ndleBookImportFile(e.target); });
 </script>
 
 </body>
