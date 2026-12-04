@@ -41,6 +41,10 @@
         .nav-brand::before { content: "📚"; font-size: 1.35rem; letter-spacing: 0; }
         .nav button { flex: 1; min-width: 80px; background: #eee; border: none; padding: 12px 5px; cursor: pointer; border-radius: 8px; font-weight: bold; }
         .nav button.active { background: var(--secondary); color: white; }
+        button, input[type="button"], input[type="submit"], input[type="reset"] { cursor: pointer; transition: filter .15s, opacity .15s; }
+        button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled, input[type="reset"]:disabled { cursor: not-allowed; opacity: 0.6; }
+        button:not(:disabled):hover, input[type="button"]:not(:disabled):hover, input[type="submit"]:not(:disabled):hover, input[type="reset"]:not(:disabled):hover { filter: brightness(0.93); }
+        button:not(:disabled):active, input[type="button"]:not(:disabled):active, input[type="submit"]:not(:disabled):active, input[type="reset"]:not(:disabled):active { filter: brightness(0.88); }
 
         .page { display: none; }
         .page.active { display: block; }
