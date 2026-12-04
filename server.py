@@ -4610,11 +4610,12 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 if row["status"] != "借出" and not row["loaned_to"]:
                     raise ApiError(409, "《{}》目前在館內，無需歸還".format(row["title"]))
-            if action == "還書" and _self_action and not user_name:
-                _loaned = (row["loaned_to"] or "").strip()
-                _aname2 = (_actor["name"] or _actor["username"] or "").strip() if _actor and _actor["user_id"] is not None else ""
-                if _loaned and _loaned != _aname2:
-                    raise ApiError(403, "此帳號僅能歸還自己借出的書籍，或需開通「借還書」功能")
+            if action == "還書":
+                if _self_action and not _privileged and not _has_loan_perm:
+                    _loaned = (row["loaned_to"] or "").strip()
+                    _aname2 = (_actor["name"] or _actor["username"] or "").strip() if _actor and _actor["user_id"] is not None else ""
+                    if _loaned and _aname2 and _loaned != _aname2:
+                        raise ApiError(403, "此帳號僅能歸還自己借出的書籍，或需開通「借還書」功能")
                 # 還書時間與逾期快照：交付「逾期已還紀錄清冊」使用
                 returned_at = datetime.now()
                 overdue_at_return = False
