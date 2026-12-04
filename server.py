@@ -4054,13 +4054,15 @@ class Handler(SimpleHTTPRequestHandler):
                     y = margin_pt + r * (label_h_pt + gap_pt)
 
                     # 生成 QR Code PNG
-                    qr_png_bytes = self._qr_png_bytes(barcode, module_size=6, border=2)
+                    qr_png_bytes = self._qr_png_bytes(barcode, module_size=1, border=4)
                     qr_img = Image.open(io.BytesIO(qr_png_bytes)).convert("RGB")
                     qr_w, qr_h = qr_img.size
                     # QR 碼居中，留出文字空間
-                    qr_display_w = label_w_pt - 20
-                    qr_display_h = qr_display_w  # 正方形
-                    qr_img = qr_img.resize((int(qr_display_w), int(qr_display_h)))
+                    qr_max_w = label_w_pt - 20
+                    scale = max(1, int(qr_max_w / qr_w))
+                    qr_display_w = qr_w * scale
+                    qr_display_h = qr_h * scale
+                    qr_img = qr_img.resize((int(qr_display_w), int(qr_display_h)), Image.NEAREST)
                     img.paste(qr_img, (int(x + (label_w_pt - qr_display_w) / 2), int(y + 10)))
 
                     def _centered_x(text, fnt):
@@ -4193,11 +4195,13 @@ class Handler(SimpleHTTPRequestHandler):
                         x = margin_pt + cc * (label_w_pt + gap_pt)
                         y = margin_pt + 25 + rr * (label_h_pt + gap_pt)
 
-                        qr_png_bytes = self._qr_png_bytes(barcode, module_size=5, border=2)
+                        qr_png_bytes = self._qr_png_bytes(barcode, module_size=1, border=4)
                         qr_img = Image.open(io.BytesIO(qr_png_bytes)).convert("RGB")
                         qr_w, qr_h = qr_img.size
-                        qr_display_w = label_w_pt - 15
-                        qr_img = qr_img.resize((int(qr_display_w), int(qr_display_w)))
+                        qr_max_w = label_w_pt - 15
+                        scale = max(1, int(qr_max_w / qr_w))
+                        qr_display_w = qr_w * scale
+                        qr_img = qr_img.resize((int(qr_display_w), int(qr_display_w)), Image.NEAREST)
                         img.paste(qr_img, (int(x + (label_w_pt - qr_display_w) / 2), int(y + 8)))
 
                         def _cx(text, fnt):
@@ -4282,10 +4286,13 @@ class Handler(SimpleHTTPRequestHandler):
                     x = margin_pt + cc * (label_w_pt + gap_pt)
                     y = margin_pt + 25 + rr * (label_h_pt + gap_pt)
 
-                    qr_png_bytes = self._qr_png_bytes(barcode, module_size=5, border=2)
+                    qr_png_bytes = self._qr_png_bytes(barcode, module_size=1, border=4)
                     qr_img = Image.open(io.BytesIO(qr_png_bytes)).convert("RGB")
-                    qr_display_w = label_w_pt - 15
-                    qr_img = qr_img.resize((int(qr_display_w), int(qr_display_w)))
+                    qr_w, qr_h = qr_img.size
+                    qr_max_w = label_w_pt - 15
+                    scale = max(1, int(qr_max_w / qr_w))
+                    qr_display_w = qr_w * scale
+                    qr_img = qr_img.resize((int(qr_display_w), int(qr_display_w)), Image.NEAREST)
                     img.paste(qr_img, (int(x + (label_w_pt - qr_display_w) / 2), int(y + 8)))
 
                     def _cx(text, fnt):
