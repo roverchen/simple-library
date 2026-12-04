@@ -4534,7 +4534,7 @@
         try {
             const r = await api('GET', '/api/update/check');
             if (r.hasUpdate) {
-                if (el) el.innerHTML = '🆕 發現新版本！<br>本機：' + r.local + '<br>遠端：' + r.remote + '<br><a href="https://github.com/roverchen/simple-library/commits/main" target="_blank">查看更新內容</a>';
+                if (el) el.innerHTML = '🆕 發現新版本！<br>本機：' + r.local + '<br>遠端：' + r.remote + '<br><small style="color:#666;">Repo 若為 private，請以有權限的 GitHub 帳號查看 commits。</small>';
             } else {
                 if (el) el.textContent = '✅ 已是最新版本（' + r.local + '）';
             }

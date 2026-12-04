@@ -6002,13 +6002,15 @@ class Handler(SimpleHTTPRequestHandler):
         def _restart():
             time.sleep(2)
             try:
+                srv_host, srv_port = self.server.server_address
+                srv_host = srv_host or "0.0.0.0"
                 script = (
                     "sleep 2; "
-                    "PIDS=$(lsof -iTCP:8080 -sTCP:LISTEN -t -n -P 2>/dev/null); "
+                    "PIDS=$(lsof -iTCP:{port} -sTCP:LISTEN -t -n -P 2>/dev/null); "
                     "for p in $PIDS; do kill $p 2>/dev/null; done; "
                     "sleep 2; "
-                    "cd {base} && nohup python3 server.py --host 0.0.0.0 --port 8080 >> data/server.log 2>&1 &"
-                ).format(base=BASE_DIR)
+                    "cd {base} && nohup {py} server.py --host {host} --port {port} >> data/server.log 2>&1 &"
+                ).format(base=BASE_DIR, host=srv_host, port=int(srv_port), py=sys.executable)
                 subprocess.Popen(
                     ["bash", "-c", script],
                     cwd=BASE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
