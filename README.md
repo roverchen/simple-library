@@ -51,7 +51,7 @@ Windows 使用者請先安裝 Python 3.8 以上（安裝時勾選 **Add Python t
     python3 server.py
 
 然後開啟 <http://localhost:8000/index.html>。
-（預設連接埠為 8000；海育本園上線環境因 8000 被他站佔用，實際以 **8080** 運作——
+（預設連接埠為 8000；本園上線環境通常以 **8000** 運作——
 連線網址請向圖書管理員確認。）
 
 第一次啟動會自動建立 `data/library.db` 與預設 6 個班級。
@@ -59,7 +59,7 @@ Windows 使用者請先安裝 Python 3.8 以上（安裝時勾選 **Add Python t
 
 其他常用參數：
 
-    python3 server.py --port 8080          # 換連接埠
+    python3 server.py --port 8000          # 換連接埠（預設）
     python3 server.py --host 127.0.0.1     # 只允許本機
     python3 server.py --db /path/library.db
     python3 server.py --https --cert cert.pem --key key.pem
@@ -76,7 +76,7 @@ Windows 使用者請先安裝 Python 3.8 以上（安裝時勾選 **Add Python t
 後端預設監聽 `0.0.0.0`，同區網的其他電腦可開啟：
 
     http://<伺服器IP>:8000/index.html
-    （本園上線環境實際為 http://<伺服器IP>:8080/index.html）
+    （本園上線環境通常為 http://<伺服器IP>:8000/index.html）
 
 此時所有裝置讀寫同一份資料庫，不再像舊版各存一份。但要注意：
 
