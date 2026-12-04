@@ -1519,7 +1519,7 @@
                                  `<div style="font-size:10px; color:#555;">財編: ${escapeHtml(book.assetId || barcode)}</div>`;
                 container.appendChild(card);
                 new QRCode(document.getElementById(`qr-gen-callno-${barcode}`), {
-                    text: callNo,
+                    text: qrText(callNo),
                     width: 120,
                     height: 120,
                     colorDark: "#000000",
@@ -1551,7 +1551,7 @@
 
             // 生成 QR Code
             new QRCode(document.getElementById(`qr-gen-${barcode}`), {
-                text: barcode,
+                text: qrText(barcode),
                 width: 120,
                 height: 120,
                 colorDark : "#000000",
@@ -5078,7 +5078,7 @@
         });
         grid.querySelectorAll('.qr-code-img').forEach(el => {
             const name = el.getAttribute('data-mname');
-            new QRCode(el, { text: 'member:' + className + ':' + name, width: 200, height: 200, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+            new QRCode(el, { text: qrText('member:' + className + ':' + name), width: 200, height: 200, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
         });
         document.body.classList.add('printing-label');
         const cleanup = () => {
@@ -5376,7 +5376,7 @@
                          `</div>`;
 
         new QRCode(document.getElementById('qr-single'), {
-            text: barcode, width: 200, height: 200,
+            text: qrText(barcode), width: 200, height: 200,
             colorDark: "#000000", colorLight: "#ffffff",
             correctLevel: QRCode.CorrectLevel.H
         });
