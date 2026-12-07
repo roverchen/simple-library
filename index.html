@@ -750,6 +750,7 @@
                 <select id="bookCatalogMode" onchange="switchBookCatalogMode(this.value)" style="padding:8px; border-radius:5px; border:1px solid #ccc; min-width:150px;">
                     <option value="property">📋 財產清冊</option>
                     <option value="full">📚 全圖名冊</option>
+                    <option value="catalog">📚 館藏清單</option>
                 </select>
             </div>
             <div id="invDateRow" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
@@ -765,6 +766,21 @@
                 <select id="invCategoryFilter" onchange="runInventoryPreview()" style="display:none; padding:8px; border-radius:5px; border:1px solid #ccc; min-width:150px;">
                     <option value="">（全部主題分類）</option>
                 </select>
+                <span id="catalogFiltersBox" style="display:none; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <input id="catalogKeywordFilter" type="text" placeholder="關鍵字/書名/財編/ISBN" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:180px;">
+                    <input id="catalogIsbnFilter" type="text" placeholder="ISBN（留空為全部）" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:150px;">
+                    <input id="catalogPublisherFilter" type="text" placeholder="出版社（留空為全部）" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:150px;">
+                    <select id="catalogStatusFilter" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:120px;">
+                        <option value="">（全部狀態）</option>
+                        <option value="在館">在館</option>
+                        <option value="借出">借出</option>
+                        <option value="遺失">遺失</option>
+                        <option value="修繕中">修繕中</option>
+                        <option value="爭議中">爭議中</option>
+                        <option value="報廢">報廢</option>
+                    </select>
+                    <button type="button" onclick="runInventoryPreview()" style="padding:8px 16px; background:var(--secondary); color:white; border:none; border-radius:5px;">🔍 查詢</button>
+                </span>
                 <button id="btnInvQuery" onclick="runInventoryPreview()" style="padding:8px 14px; background:var(--secondary); color:white; border:none; border-radius:5px;">🔍 查詢</button>
             </div>
             <div id="invPrintButtons" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -1826,15 +1842,20 @@
     }
 
     function booksExportQS(base) {
-        // 依館藏查詢頁目前的篩選條件匯出
+        // 依館藏查詢頁/圖書清冊(館藏清單模式)目前的篩選條件匯出
         const qs = new URLSearchParams();
-        const kw = ((document.getElementById('queryKeyword') || {}).value || '').trim();
-        const isbn = ((document.getElementById('queryIsbn') || {}).value || '').trim() ||
+        const inCatalogMode = activeReportTab === 'bookCatalog' && bookCatalogMode === 'catalog';
+        const kw = ((document.getElementById(inCatalogMode ? 'catalogKeywordFilter' : 'queryKeyword') || {}).value || '').trim();
+        const isbn = ((document.getElementById(inCatalogMode ? 'catalogIsbnFilter' : 'queryIsbn') || {}).value || '').trim() ||
             ((document.getElementById('booksExportIsbnFilter') || {}).value || '').trim();
-        const pub = ((document.getElementById('queryPublisher') || {}).value || '').trim();
+        const pub = ((document.getElementById(inCatalogMode ? 'catalogPublisherFilter' : 'queryPublisher') || {}).value || '').trim();
+        const status = ((document.getElementById('catalogStatusFilter') || {}).value || '').trim();
+        const source = ((document.getElementById('invSourceFilter') || {}).value || '').trim();
         if (kw) qs.set('keyword', kw);
         if (isbn) qs.set('isbn', isbn);
         if (pub) qs.set('publisher', pub);
+        if (inCatalogMode && status) qs.set('status', status);
+        if (inCatalogMode && source) qs.set('source', source);
         const str = qs.toString();
         return base + (str ? '?' + str : '');
     }
@@ -2186,7 +2207,6 @@
         { key: 'inventoryScrap', label: '🗑️ 報廢清冊', section: 'inventoryReportSection', exportLabel: '🗑️ 報廢清冊' },
         { key: 'issues', label: '⚠️ 爭議／遺失／修繕清冊', section: 'inventoryReportSection', exportLabel: '⚠️ 爭議／遺失／修繕清冊' },
         { key: 'callno', label: '🔤 存放櫃位清冊', exportLabel: '🔤 存放櫃位清冊' },
-        { key: 'booksExport', label: '📚 館藏清單', exportLabel: '📚 館藏清單' },
         { key: 'commands', label: '📱 指令條碼名冊', exportLabel: '📱 指令條碼名冊' },
         { key: 'membersExport', label: '👥 成員清單', exportLabel: '👥 成員清單' },
         { key: 'labelsBook', label: '🏷️ 書名 QR 標籤', section: 'tagReportSection' },
@@ -2198,7 +2218,7 @@
     const REPORT_TAB_DESCRIPTIONS = {
         '📊 出版社統計': '可選擇出版社後統計館藏數量與借閱次數，支援 PDF／xlsx／CSV 匯出。',
         '📚 全圖名冊': '全館圖書完整名冊（含報廢），依來源分段列印。',
-        '📚 圖書清冊': '同一個頁籤可切換「財產清冊」與「全圖名冊」兩種模式。',
+        '📚 圖書清冊': '同一個頁籤可切換「財產清冊」「全圖名冊」「館藏清單」三種模式。',
         '🔤 存放櫃位清冊': '依存放櫃位排序的館藏清冊。',
         '📱 指令條碼名冊': '借書、還書、清除重來等系統指令條碼名冊。',
         '📚 館藏清單': '依「館藏查詢」目前篩選條件匯出館藏清單。',
@@ -2446,25 +2466,50 @@
         sel.value = keep;
     }
 
+    function bookCatalogModeLabel(mode) {
+        if (mode === 'full') return '📚 全圖名冊';
+        if (mode === 'catalog') return '📚 館藏清單';
+        return '📋 財產清冊';
+    }
+
+    function bookCatalogExportQS() {
+        const qs = new URLSearchParams();
+        const kw = ((document.getElementById('catalogKeywordFilter') || {}).value || '').trim();
+        const isbn = ((document.getElementById('catalogIsbnFilter') || {}).value || '').trim();
+        const pub = ((document.getElementById('catalogPublisherFilter') || {}).value || '').trim();
+        const status = ((document.getElementById('catalogStatusFilter') || {}).value || '').trim();
+        const source = ((document.getElementById('invSourceFilter') || {}).value || '').trim();
+        if (kw) qs.set('keyword', kw);
+        if (isbn) qs.set('isbn', isbn);
+        if (pub) qs.set('publisher', pub);
+        if (status) qs.set('status', status);
+        if (source) qs.set('source', source);
+        const str = qs.toString();
+        return str ? ('?' + str) : '';
+    }
+
     function applyBookCatalogMode() {
-        const full = bookCatalogMode === 'full';
-        showReportEl('invDateFields', !full, 'inline-flex');
+        const mode = bookCatalogMode;
+        const full = mode === 'full';
+        const catalog = mode === 'catalog';
+        showReportEl('invDateFields', mode === 'property', 'inline-flex');
         showReportEl('invCategoryFilter', full, 'inline-block');
-        showReportEl('invPrintButtons', !full, 'flex');
-        showReportEl('btnInvAll', !full, 'inline-block');
+        showReportEl('catalogFiltersBox', catalog, 'inline-flex');
+        showReportEl('invPrintButtons', mode === 'property', 'flex');
+        showReportEl('btnInvAll', mode === 'property', 'inline-block');
         showReportEl('btnInvScrap', false);
         showReportEl('btnInvCheckedOut', false);
         showReportEl('btnInvIssues', false);
         const title = document.getElementById('inventorySectionTitle');
-        if (title) title.textContent = full ? '📚 全圖名冊' : '📋 財產清冊';
+        if (title) title.textContent = bookCatalogModeLabel(mode);
         if (full) populateInventoryCategoryFilter();
     }
 
     function switchBookCatalogMode(mode) {
-        bookCatalogMode = mode === 'full' ? 'full' : 'property';
+        bookCatalogMode = (mode === 'full' || mode === 'catalog') ? mode : 'property';
         applyBookCatalogMode();
         if (activeReportTab === 'bookCatalog') {
-            renderReportGenericExport(bookCatalogMode === 'full' ? '📚 全圖名冊' : '📋 財產清冊', true);
+            renderReportGenericExport(bookCatalogModeLabel(bookCatalogMode), true);
             runInventoryPreview();
         }
     }
@@ -2473,6 +2518,9 @@
         if (bookCatalogMode === 'full') {
             const base = '/api/report/full-catalog.pdf' + fullCatalogQS();
             return base + (base.includes('?') ? '&' : '?') + 'format=json';
+        }
+        if (bookCatalogMode === 'catalog') {
+            return '/api/export/books' + bookCatalogExportQS() + (bookCatalogExportQS() ? '&' : '?') + 'format=json';
         }
         return inventoryPdfUrl('all') + '&format=json';
     }
@@ -2760,7 +2808,7 @@
         delete previewState['reportGeneric'];
         if (tab.exportLabel && tab.key !== 'log') {
             const exportLabel = tab.key === 'bookCatalog'
-                ? (bookCatalogMode === 'full' ? '📚 全圖名冊' : '📋 財產清冊')
+                ? bookCatalogModeLabel(bookCatalogMode)
                 : tab.exportLabel;
             renderReportGenericExport(exportLabel, !!tab.section);
         }
