@@ -783,10 +783,10 @@
 
 
         <div id="tagReportSection" style="display:none;">
-            <h3>🏷️ 標籤列印</h3>
+            <h3 id="tagReportTitle">🏷️ 標籤列印</h3>
             <div class="no-print" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
-                <label for="labelPrintMode" style="font-size:0.95rem;">標籤內容：</label>
-                <select id="labelPrintMode" onchange="renderQRLabels()" style="padding:8px; border-radius:5px; border:1px solid #ccc;">
+                <label for="labelPrintMode" style="font-size:0.95rem; display:none;">標籤內容：</label>
+                <select id="labelPrintMode" onchange="renderQRLabels()" style="padding:8px; border-radius:5px; border:1px solid #ccc; display:none;">
                     <option value="qr">書名 QR Code＋財產編號</option>
                     <option value="callno">存放櫃位 QR Code</option>
                     <option value="student">學生標籤（姓名＋帳號 QR）</option>
@@ -1436,7 +1436,8 @@
         if (!document.getElementById('reportPage').classList.contains('active')) {
             changeTab('reportPage');
         }
-        setReportTab(activeReportTab === 'labels' ? 'log' : 'labels');
+        const labelKeys = ['labelsBook','labelsCallno','labelsStudent','labelsTeacher'];
+        setReportTab(labelKeys.includes(activeReportTab) ? 'log' : 'labelsBook');
     }
 
     // --- 索書號條碼（Code 128B，不需外部函式庫） ---
@@ -2188,7 +2189,10 @@
         { key: 'booksExport', label: '📚 館藏清單', exportLabel: '📚 館藏清單' },
         { key: 'commands', label: '📱 指令條碼名冊', exportLabel: '📱 指令條碼名冊' },
         { key: 'membersExport', label: '👥 成員清單', exportLabel: '👥 成員清單' },
-        { key: 'labels', label: '🏷️ 標籤列印', section: 'tagReportSection' },
+        { key: 'labelsBook', label: '🏷️ 書名 QR 標籤', section: 'tagReportSection' },
+        { key: 'labelsCallno', label: '🔤 存放櫃位 QR 標籤', section: 'tagReportSection' },
+        { key: 'labelsStudent', label: '👶 學生標籤', section: 'tagReportSection' },
+        { key: 'labelsTeacher', label: '👩‍🏫 老師標籤', section: 'tagReportSection' },
         { key: 'exportCenter', label: '📤 匯出中心（全部）', section: 'exportCenterSection' },
     ];
 
@@ -2745,7 +2749,8 @@
          'inventoryReportSection', 'tagReportSection', 'exportCenterSection'].forEach(id => showReportEl(id, false));
         showReportEl('reportGenericPanel', false);
         if (tab.section) showReportEl(tab.section, true, 'block');
-        isLabelMode = tab.key === 'labels';
+        const labelModeMap = { labelsBook: 'qr', labelsCallno: 'callno', labelsStudent: 'student', labelsTeacher: 'teacher' };
+        isLabelMode = !!labelModeMap[tab.key];
         applyReportTabVariant(tab);
         const gBody = document.getElementById('reportGenericBody');
         if (gBody) gBody.innerHTML = '';
@@ -2760,7 +2765,13 @@
                 : tab.exportLabel;
             renderReportGenericExport(exportLabel, !!tab.section);
         }
-        if (tab.key === 'labels') renderQRLabels();
+        if (labelModeMap[tab.key]) {
+            const modeSel = document.getElementById('labelPrintMode');
+            if (modeSel) modeSel.value = labelModeMap[tab.key];
+            const t = document.getElementById('tagReportTitle');
+            if (t) t.textContent = tab.label || '🏷️ 標籤列印';
+            renderQRLabels();
+        }
         if (tab.key === 'log') { populateLogClassFilter(); renderReportTable(); }
         if (tab.key === 'exportCenter') renderExportCenter();
         if (tab.key === 'overdue' || tab.key === 'overdueReturned') loadOverdueReport();
