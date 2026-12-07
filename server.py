@@ -4046,8 +4046,8 @@ class Handler(SimpleHTTPRequestHandler):
             page_items = items[page_start:page_start + per_page]
             img = Image.new("RGB", (int(page_w_pt), int(page_h_pt)), "white")
             draw = ImageDraw.Draw(img)
-            font = self._pil_cjk_font(int(12 * MM_TO_PT))
-            font_small = self._pil_cjk_font(int(9 * MM_TO_PT))
+            font = self._pil_cjk_font(int(3.8 * MM_TO_PT))
+            font_small = self._pil_cjk_font(int(3.0 * MM_TO_PT))
 
             idx = 0
             for r in range(rows):
@@ -4076,11 +4076,19 @@ class Handler(SimpleHTTPRequestHandler):
                         return int(x + max(2, (label_w_pt - tw) / 2))
 
                     # 條碼文字（上方小字）
-                    draw.text((_centered_x(barcode, font_small), int(y + qr_display_h + 12)),
+                    draw.text((_centered_x(barcode, font_small), int(y + qr_display_h + 2 * MM_TO_PT)),
                               barcode, font=font_small, fill="black")
-                    # 姓名（下方大字）
-                    draw.text((_centered_x(name, font), int(y + qr_display_h + 30)),
-                              name, font=font, fill="black")
+                    # 書名/名稱（下方）
+                    name_y = y + qr_display_h + 7 * MM_TO_PT
+                    # 長書名截斷以免超出標籤
+                    display_name = name
+                    max_w = label_w_pt - 4
+                    while display_name and draw.textbbox((0, 0), display_name, font=font)[2] > max_w:
+                        display_name = display_name[:-1]
+                    if display_name != name and display_name:
+                        display_name = display_name[:-1] + '…' if len(display_name) > 1 else display_name
+                    draw.text((_centered_x(display_name, font), int(name_y)),
+                              display_name, font=font, fill="black")
                     idx += 1
 
             pages.append(img)
@@ -4108,14 +4116,15 @@ class Handler(SimpleHTTPRequestHandler):
             params.append(code_to)
         where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
         rows = conn.execute(
-            "SELECT barcode, asset_id, created_at FROM books" + where_sql +
+            "SELECT barcode, asset_id, title, created_at FROM books" + where_sql +
             " ORDER BY asset_id, barcode", params,
         ).fetchall()
         items = []
         for r in rows:
             code = (r["asset_id"] or r["barcode"] or "").strip()
+            title = (r["title"] or "").strip()
             if code:
-                items.append((code, code))
+                items.append((code, title or code))
         if not items:
             raise ApiError(404, "期間內沒有可列印的財產條碼")
         body = self._make_qr_label_pdf(items, "書籍財產清單條碼名冊", "inventory-qr.pdf")
@@ -4212,10 +4221,16 @@ class Handler(SimpleHTTPRequestHandler):
                         def _cx(text, fnt):
                             bb = draw.textbbox((0, 0), text, font=fnt)
                             return int(x + max(2, (label_w_pt - (bb[2]-bb[0])) / 2))
-                        draw.text((_cx(barcode, font_small), int(y + qr_display_w + 10)),
+                        draw.text((_cx(barcode, font_small), int(y + qr_display_w + 2 * MM_TO_PT)),
                                   barcode, font=font_small, fill="black")
-                        draw.text((_cx(name, font), int(y + qr_display_w + 25)),
-                                  name, font=font, fill="black")
+                        display_name = name
+                        max_w = label_w_pt - 4
+                        while display_name and draw.textbbox((0, 0), display_name, font=font)[2] > max_w:
+                            display_name = display_name[:-1]
+                        if display_name != name and display_name:
+                            display_name = display_name[:-1] + '…' if len(display_name) > 1 else display_name
+                        draw.text((_cx(display_name, font), int(y + qr_display_w + 7 * MM_TO_PT)),
+                                  display_name, font=font, fill="black")
                         idx += 1
 
                 buf = io.BytesIO()
@@ -4303,10 +4318,16 @@ class Handler(SimpleHTTPRequestHandler):
                     def _cx(text, fnt):
                         bb = draw.textbbox((0, 0), text, font=fnt)
                         return int(x + max(2, (label_w_pt - (bb[2]-bb[0])) / 2))
-                    draw.text((_cx(barcode, font_small), int(y + qr_display_w + 10)),
+                    draw.text((_cx(barcode, font_small), int(y + qr_display_w + 2 * MM_TO_PT)),
                               barcode, font=font_small, fill="black")
-                    draw.text((_cx(name, font), int(y + qr_display_w + 25)),
-                              name, font=font, fill="black")
+                    display_name = name
+                    max_w = label_w_pt - 4
+                    while display_name and draw.textbbox((0, 0), display_name, font=font)[2] > max_w:
+                        display_name = display_name[:-1]
+                    if display_name != name and display_name:
+                        display_name = display_name[:-1] + '…' if len(display_name) > 1 else display_name
+                    draw.text((_cx(display_name, font), int(y + qr_display_w + 7 * MM_TO_PT)),
+                              display_name, font=font, fill="black")
                     idx += 1
 
             buf = io.BytesIO()
