@@ -1436,7 +1436,7 @@
         if (!document.getElementById('reportPage').classList.contains('active')) {
             changeTab('reportPage');
         }
-        const labelKeys = ['labelsBook','labelsCallno','labelsStudent','labelsTeacher'];
+        const labelKeys = ['labelsBook','labelsStudent','labelsTeacher'];
         setReportTab(labelKeys.includes(activeReportTab) ? 'log' : 'labelsBook');
     }
 
@@ -2190,7 +2190,6 @@
         { key: 'commands', label: '📱 指令條碼名冊', exportLabel: '📱 指令條碼名冊' },
         { key: 'membersExport', label: '👥 成員清單', exportLabel: '👥 成員清單' },
         { key: 'labelsBook', label: '🏷️ 書名 QR 標籤', section: 'tagReportSection' },
-        { key: 'labelsCallno', label: '🔤 存放櫃位 QR 標籤', section: 'tagReportSection' },
         { key: 'labelsStudent', label: '👶 學生標籤', section: 'tagReportSection' },
         { key: 'labelsTeacher', label: '👩‍🏫 老師標籤', section: 'tagReportSection' },
         { key: 'exportCenter', label: '📤 匯出中心（全部）', section: 'exportCenterSection' },
@@ -2749,7 +2748,7 @@
          'inventoryReportSection', 'tagReportSection', 'exportCenterSection'].forEach(id => showReportEl(id, false));
         showReportEl('reportGenericPanel', false);
         if (tab.section) showReportEl(tab.section, true, 'block');
-        const labelModeMap = { labelsBook: 'qr', labelsCallno: 'callno', labelsStudent: 'student', labelsTeacher: 'teacher' };
+        const labelModeMap = { labelsBook: 'qr', labelsStudent: 'student', labelsTeacher: 'teacher' };
         isLabelMode = !!labelModeMap[tab.key];
         applyReportTabVariant(tab);
         const gBody = document.getElementById('reportGenericBody');
