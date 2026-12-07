@@ -767,10 +767,10 @@
                     <option value="">（全部主題分類）</option>
                 </select>
                 <span id="catalogFiltersBox" style="display:none; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <input id="catalogKeywordFilter" type="text" placeholder="關鍵字/書名/財編/ISBN" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:180px;">
-                    <input id="catalogIsbnFilter" type="text" placeholder="ISBN（留空為全部）" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:150px;">
-                    <input id="catalogPublisherFilter" type="text" placeholder="出版社（留空為全部）" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:150px;">
-                    <select id="catalogStatusFilter" style="padding:8px; border:1px solid #ccc; border-radius:5px; min-width:120px;">
+                    <input id="catalogKeywordFilter" type="text" placeholder="關鍵字/書名/財編" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:150px;">
+                    <input id="catalogIsbnFilter" type="text" placeholder="ISBN" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:120px;">
+                    <input id="catalogPublisherFilter" type="text" placeholder="出版社" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:120px;">
+                    <select id="catalogStatusFilter" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:110px;">
                         <option value="">（全部狀態）</option>
                         <option value="在館">在館</option>
                         <option value="借出">借出</option>
@@ -779,7 +779,6 @@
                         <option value="爭議中">爭議中</option>
                         <option value="報廢">報廢</option>
                     </select>
-                    <button type="button" onclick="runInventoryPreview()" style="padding:8px 16px; background:var(--secondary); color:white; border:none; border-radius:5px;">🔍 查詢</button>
                 </span>
                 <button id="btnInvQuery" onclick="runInventoryPreview()" style="padding:8px 14px; background:var(--secondary); color:white; border:none; border-radius:5px;">🔍 查詢</button>
             </div>
