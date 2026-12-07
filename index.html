@@ -5064,6 +5064,8 @@
         }
     }
 
+    function qrText(s) { return unescape(encodeURIComponent(String(s == null ? '' : s))); }
+
     function printMemberQRList() {
         const sel = document.getElementById('memberQRClass');
         const className = sel ? sel.value : '';
