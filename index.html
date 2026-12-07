@@ -1545,8 +1545,11 @@
             const list = (memberAccounts || []).filter(a => {
                 const role = (a.role || '').toLowerCase();
                 const isTeacher = role === 'teacher' || role === 'admin' || role === 'root';
-                if (mode === 'teacher') return isTeacher && a.active !== false;
-                if (isTeacher || a.active === false) return false;
+                if (mode === 'teacher') {
+                    if (!isTeacher || a.active === false) return false;
+                } else {
+                    if (isTeacher || a.active === false) return false;
+                }
                 if (yearFilter && String(a.schoolYear || '').trim() !== yearFilter) return false;
                 if (classFilter && String(a.className || '').trim() !== classFilter) return false;
                 return true;
@@ -2830,8 +2833,9 @@
             const t = document.getElementById('tagReportTitle');
             if (t) t.textContent = tab.label || '🏷️ 標籤列印';
             const studentFilters = document.getElementById('labelStudentFilters');
-            if (studentFilters) studentFilters.style.display = (labelModeMap[tab.key] === 'student') ? 'inline-flex' : 'none';
-            if (labelModeMap[tab.key] === 'student') {
+            const showMemberFilters = (labelModeMap[tab.key] === 'student' || labelModeMap[tab.key] === 'teacher');
+            if (studentFilters) studentFilters.style.display = showMemberFilters ? 'inline-flex' : 'none';
+            if (showMemberFilters) {
                 const sel = document.getElementById('labelStudentClass');
                 if (sel && sel.options.length <= 1) {
                     const classes = (config && config.classes) || [];
