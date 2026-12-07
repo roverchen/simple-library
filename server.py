@@ -3994,6 +3994,11 @@ class Handler(SimpleHTTPRequestHandler):
             "/System/Library/Fonts/Supplemental/Songti.ttc",
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
             "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+            os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "msjh.ttc"),
+            os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "msjhbd.ttc"),
+            os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "mingliu.ttc"),
+            os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "kaiu.ttf"),
+            os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "simsun.ttc"),
         ]
         for p in candidates:
             if not os.path.exists(p):
