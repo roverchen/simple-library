@@ -807,8 +807,16 @@
                     <option value="student">學生標籤（姓名＋帳號 QR）</option>
                     <option value="teacher">老師標籤（姓名＋帳號 QR）</option>
                 </select>
+                <span id="labelStudentFilters" style="display:none; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <label for="labelStudentYear" style="font-size:0.95rem;">學年：</label>
+                    <input id="labelStudentYear" type="text" placeholder="如 114" onchange="renderQRLabels()" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:90px;">
+                    <label for="labelStudentClass" style="font-size:0.95rem;">班級：</label>
+                    <select id="labelStudentClass" onchange="renderQRLabels()" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:120px;">
+                        <option value="">（全部班級）</option>
+                    </select>
+                </span>
                 <label for="labelFormat" style="font-size:0.95rem; margin-left:10px;">貼紙格式：</label>
-                <select id="labelFormat" onchange="renderQRLabels()" style="padding:8px; border-radius:5px; border:1px solid #ccc;">
+                <select id="labelFormat" onchange="renderQRLabels()" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:180px;">
                     <option value="ak308">AK308：3×8 張/A4</option>
                     <option value="ak307">AK307：3×7 張/A4</option>
                     <option value="ak306">AK306：3×6 張/A4</option>
@@ -1532,11 +1540,16 @@
                     memberAccounts = d.accounts || [];
                 } catch (e) { /* ignore */ }
             }
+            const yearFilter = ((document.getElementById('labelStudentYear') || {}).value || '').trim();
+            const classFilter = ((document.getElementById('labelStudentClass') || {}).value || '').trim();
             const list = (memberAccounts || []).filter(a => {
                 const role = (a.role || '').toLowerCase();
                 const isTeacher = role === 'teacher' || role === 'admin' || role === 'root';
                 if (mode === 'teacher') return isTeacher && a.active !== false;
-                return !isTeacher && a.active !== false;
+                if (isTeacher || a.active === false) return false;
+                if (yearFilter && String(a.schoolYear || '').trim() !== yearFilter) return false;
+                if (classFilter && String(a.className || '').trim() !== classFilter) return false;
+                return true;
             });
             const labelName = mode === 'teacher' ? '老師' : '學生';
             if (summary) summary.textContent = `${labelName}標籤：${list.length} 張`;
@@ -2816,6 +2829,15 @@
             if (modeSel) modeSel.value = labelModeMap[tab.key];
             const t = document.getElementById('tagReportTitle');
             if (t) t.textContent = tab.label || '🏷️ 標籤列印';
+            const studentFilters = document.getElementById('labelStudentFilters');
+            if (studentFilters) studentFilters.style.display = (labelModeMap[tab.key] === 'student') ? 'inline-flex' : 'none';
+            if (labelModeMap[tab.key] === 'student') {
+                const sel = document.getElementById('labelStudentClass');
+                if (sel && sel.options.length <= 1) {
+                    const classes = (config && config.classes) || [];
+                    sel.innerHTML = '<option value="">（全部班級）</option>' + classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+                }
+            }
             renderQRLabels();
         }
         if (tab.key === 'log') { populateLogClassFilter(); renderReportTable(); }
