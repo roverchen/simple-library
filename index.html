@@ -815,6 +815,16 @@
                         <option value="">（全部班級）</option>
                     </select>
                 </span>
+                <span id="labelBookFilters" style="display:none; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <label for="labelAssetFrom" style="font-size:0.95rem;">財編起訖：</label>
+                    <input id="labelAssetFrom" type="text" placeholder="起" onchange="renderQRLabels()" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:110px;">
+                    <span style="color:#555;">～</span>
+                    <input id="labelAssetTo" type="text" placeholder="迄" onchange="renderQRLabels()" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:110px;">
+                    <label for="labelCategoryFilter" style="font-size:0.95rem;">主題分類：</label>
+                    <select id="labelCategoryFilter" onchange="renderQRLabels()" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:140px;">
+                        <option value="">（全部分類）</option>
+                    </select>
+                </span>
                 <label for="labelFormat" style="font-size:0.95rem; margin-left:10px;">貼紙格式：</label>
                 <select id="labelFormat" onchange="renderQRLabels()" style="padding:8px; border-radius:5px; border:1px solid #ccc; width:180px;">
                     <option value="ak308">AK308：3×8 張/A4</option>
@@ -832,7 +842,7 @@
 
         <div id="exportCenterSection" style="display:none;">
             <h3>📤 匯出中心（所有清單與統計報表皆支援 PDF／xlsx／CSV）</h3>
-            <div style="color:#666; font-size:0.9rem; margin-bottom:8px;">匯出內容與畫面上方的篩選條件一致（借閱紀錄篩選、逾期篩選、清冊日期區間、統計學年、館藏查詢關鍵字等）。</div>
+            <div style="color:#666; font-size:0.9rem; margin-bottom:8px;">匯出內容與各報表頁籤目前的篩選條件一致（借閱紀錄篩選、逾期篩選、清冊日期/來源/分類、統計學年、館藏清單篩選等）。</div>
             <div id="exportCenterTable"></div>
         </div>
 
@@ -1588,9 +1598,22 @@
         }
 
         // 排除報廢書
+        const assetFrom = ((document.getElementById('labelAssetFrom') || {}).value || '').trim();
+        const assetTo = ((document.getElementById('labelAssetTo') || {}).value || '').trim();
+        const labelCat = ((document.getElementById('labelCategoryFilter') || {}).value || '').trim();
         const entries = Object.keys(bookDatabase)
             .map(barcode => [barcode, bookDatabase[barcode]])
-            .filter(([, book]) => book.status !== '報廢');
+            .filter(([, book]) => {
+                if (book.status === '報廢') return false;
+                const assetId = String(book.assetId || book.barcode || '').trim();
+                if (assetFrom && assetId < assetFrom) return false;
+                if (assetTo && assetId > assetTo) return false;
+                if (labelCat) {
+                    const cat = String(book.category || '').trim();
+                    if (cat !== labelCat) return false;
+                }
+                return true;
+            });
 
         if (mode === 'callno') {
             const printable = entries.filter(([, book]) => (book.callNo || '').trim());
@@ -2184,24 +2207,24 @@
     // 排序原則：借還書等「異動」報表在前，圖書／名單等「清冊」在後。
     const EXPORT_REPORTS = [
         // 異動報表（借還書、逾期、預約）
-        { label: '📊 借閱歷史紀錄', url: () => logExportQS() },
-        { label: '⏰ 逾期未還清單', url: () => overduePdfUrl('/api/report/overdue.pdf') },
-        { label: '📦 逾期已還清冊', url: () => overduePdfUrl('/api/report/overdue-returned.pdf') },
-        { label: '📤 已借未還清單', url: () => '/api/report/checked-out.pdf' },
-        { label: '🔖 預約清單', url: () => '/api/export/reservations' + reservationsQS() },
+        { group: '異動報表', label: '📊 借閱歷史紀錄', url: () => logExportQS() },
+        { group: '異動報表', label: '⏰ 逾期未還清單', url: () => overduePdfUrl('/api/report/overdue.pdf') },
+        { group: '異動報表', label: '📦 逾期已還清冊', url: () => overduePdfUrl('/api/report/overdue-returned.pdf') },
+        { group: '異動報表', label: '📤 已借未還清單', url: () => '/api/report/checked-out.pdf' },
+        { group: '異動報表', label: '🔖 預約清單', url: () => '/api/export/reservations' + reservationsQS() },
         // 統計報表
-        { label: '📈 全園閱讀歷程統計', url: () => yearStatsExportQS() || '/api/report/stats.pdf' },
-        { label: '📖 個人閱讀歷程', url: () => '/api/report/member-history.pdf?' + memberHistoryParams().toString() },
-        { label: '📊 出版社統計', url: () => '/api/report/publisher-stats.pdf' + publisherStatsQS() },
+        { group: '統計報表', label: '📈 全園閱讀歷程統計', url: () => yearStatsExportQS() || '/api/report/stats.pdf' },
+        { group: '統計報表', label: '📖 個人閱讀歷程', url: () => '/api/report/member-history.pdf?' + memberHistoryParams().toString() },
+        { group: '統計報表', label: '📊 出版社統計', url: () => '/api/report/publisher-stats.pdf' + publisherStatsQS() },
         // 圖書／名單清冊
-        { label: '📋 財產清冊', url: () => inventoryPdfUrl('all') },
-        { label: '🗑️ 報廢清冊', url: () => inventoryPdfUrl('scrap') },
-        { label: '⚠️ 爭議／遺失／修繕清冊', url: () => '/api/report/issues.pdf' },
-        { label: '📚 全圖名冊', url: () => '/api/report/full-catalog.pdf' + fullCatalogQS() },
-        { label: '🔤 存放櫃位清冊', url: () => '/api/report/callno-catalog.pdf' + callnoQS() },
-        { label: '📚 館藏清單', url: () => booksExportQS('/api/export/books') },
-        { label: '📱 指令條碼名冊', url: () => '/api/report/command-codes.pdf' },
-        { label: '👥 成員清單', url: () => '/api/export/members' + membersExportQS() },
+        { group: '圖書／名單清冊', label: '📋 財產清冊', url: () => inventoryPdfUrl('all') },
+        { group: '圖書／名單清冊', label: '📚 全圖名冊', url: () => '/api/report/full-catalog.pdf' + fullCatalogQS() },
+        { group: '圖書／名單清冊', label: '📚 館藏清單', url: () => booksExportQS('/api/export/books') },
+        { group: '圖書／名單清冊', label: '🗑️ 報廢清冊', url: () => inventoryPdfUrl('scrap') },
+        { group: '圖書／名單清冊', label: '⚠️ 爭議／遺失／修繕清冊', url: () => '/api/report/issues.pdf' },
+        { group: '圖書／名單清冊', label: '🔤 存放櫃位清冊', url: () => '/api/report/callno-catalog.pdf' + callnoQS() },
+        { group: '圖書／名單清冊', label: '👥 成員清單', url: () => '/api/export/members' + membersExportQS() },
+        { group: '圖書／名單清冊', label: '📱 指令條碼名冊', url: () => '/api/report/command-codes.pdf' },
     ];
 
     // 報表／列印頁籤：對應匯出中心的清單／報表名稱
@@ -2842,6 +2865,21 @@
                     sel.innerHTML = '<option value="">（全部班級）</option>' + classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
                 }
             }
+            const bookFilters = document.getElementById('labelBookFilters');
+            const isBookLabel = (labelModeMap[tab.key] === 'qr' || labelModeMap[tab.key] === 'callno');
+            if (bookFilters) bookFilters.style.display = isBookLabel ? 'inline-flex' : 'none';
+            if (isBookLabel) {
+                const catSel = document.getElementById('labelCategoryFilter');
+                if (catSel && catSel.options.length <= 1) {
+                    let cats = (typeof allCategories !== 'undefined' && allCategories.length) ? allCategories : ((config && config.categories) || []);
+                    if (!cats.length) {
+                        const seen = new Set();
+                        cats = Object.values(bookDatabase || {}).map(b => (b.category || '').trim()).filter(Boolean).filter(c => (seen.has(c) ? false : seen.add(c))).sort()
+                            .map(c => ({ code: c, name: c }));
+                    }
+                    catSel.innerHTML = '<option value="">（全部分類）</option>' + cats.map(c => `<option value="${escapeHtml(c.code || c.name || '')}">${escapeHtml((c.code && c.name && c.code !== c.name) ? (c.code + ' ' + c.name) : (c.name || c.code || ''))}</option>`).join('');
+                }
+            }
             renderQRLabels();
         }
         if (tab.key === 'log') { populateLogClassFilter(); renderReportTable(); }
@@ -2867,7 +2905,13 @@
         const el = document.getElementById('exportCenterTable');
         if (!el) return;
         let html = '<table><thead><tr><th style="text-align:left;">清單／報表</th><th style="text-align:center;">PDF</th><th style="text-align:center;">xlsx</th><th style="text-align:center;">CSV</th></tr></thead><tbody>';
+        let lastGroup = '';
         EXPORT_REPORTS.forEach((it, i) => {
+            const group = it.group || '';
+            if (group && group !== lastGroup) {
+                html += '<tr><td colspan="4" style="background:#f4f8fb; color:#2c3e50; font-weight:700;">' + escapeHtml(group) + '</td></tr>';
+                lastGroup = group;
+            }
             html += '<tr><td style="font-weight:600;">' + it.label + '</td>'
                 + ['pdf', 'xlsx', 'csv'].map(f =>
                     '<td style="text-align:center;"><button class="btn-export-fmt" onclick="exportCenterClick(' + i + ',\'' + f + '\')" style="padding:4px 10px; font-size:0.85rem;">' + f.toUpperCase() + '</button></td>'
