@@ -783,12 +783,14 @@
 
 
         <div id="tagReportSection" style="display:none;">
-            <h3>🏷️ 圖書標籤列印 (排除報廢)</h3>
+            <h3>🏷️ 標籤列印</h3>
             <div class="no-print" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
                 <label for="labelPrintMode" style="font-size:0.95rem;">標籤內容：</label>
                 <select id="labelPrintMode" onchange="renderQRLabels()" style="padding:8px; border-radius:5px; border:1px solid #ccc;">
                     <option value="qr">書名 QR Code＋財產編號</option>
                     <option value="callno">存放櫃位 QR Code</option>
+                    <option value="student">學生標籤（姓名＋帳號 QR）</option>
+                    <option value="teacher">老師標籤（姓名＋帳號 QR）</option>
                 </select>
                 <label for="labelFormat" style="font-size:0.95rem; margin-left:10px;">貼紙格式：</label>
                 <select id="labelFormat" onchange="renderQRLabels()" style="padding:8px; border-radius:5px; border:1px solid #ccc;">
@@ -1496,7 +1498,7 @@
         });
     }
 
-    function renderQRLabels() {
+    async function renderQRLabels() {
         const container = document.getElementById('qrLabelContainer');
         const summary = document.getElementById('labelPrintSummary');
         const modeEl = document.getElementById('labelPrintMode');
@@ -1505,6 +1507,53 @@
         const fmt = fmtEl ? fmtEl.value : 'af410';
         container.innerHTML = '';
         container.setAttribute('data-format', fmt);
+
+        // 學生 / 老師標籤
+        if (mode === 'student' || mode === 'teacher') {
+            if (!memberAccounts || !memberAccounts.length) {
+                try {
+                    const d = await api('GET', '/api/member-accounts');
+                    memberAccounts = d.accounts || [];
+                } catch (e) { /* ignore */ }
+            }
+            const list = (memberAccounts || []).filter(a => {
+                const role = (a.role || '').toLowerCase();
+                const isTeacher = role === 'teacher' || role === 'admin' || role === 'root';
+                if (mode === 'teacher') return isTeacher && a.active !== false;
+                return !isTeacher && a.active !== false;
+            });
+            const labelName = mode === 'teacher' ? '老師' : '學生';
+            if (summary) summary.textContent = `${labelName}標籤：${list.length} 張`;
+            if (!list.length) {
+                container.innerHTML = `<div style="color:#666;">目前沒有可列印的${labelName}資料。</div>`;
+                return;
+            }
+            list.forEach((a, idx) => {
+                const code = (a.barcode || a.username || '').trim();
+                const name = a.name || a.username || '';
+                const sub = mode === 'teacher'
+                    ? `帳號: ${escapeHtml(code)}`
+                    : `${escapeHtml(a.className || '未分班')}｜帳號: ${escapeHtml(code)}`;
+                const card = document.createElement('div');
+                card.className = 'qr-card';
+                const id = `qr-gen-member-${mode}-${idx}`;
+                card.innerHTML = `<div style="font-size:13px; font-weight:bold;">${escapeHtml(name)}</div>` +
+                                 `<div class="qr-code-img" id="${id}"></div>` +
+                                 `<div style="font-size:11px; color:#555;">${sub}</div>`;
+                container.appendChild(card);
+                if (code) {
+                    new QRCode(document.getElementById(id), {
+                        text: qrText(code),
+                        width: 120,
+                        height: 120,
+                        colorDark: "#000000",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+                }
+            });
+            return;
+        }
 
         // 排除報廢書
         const entries = Object.keys(bookDatabase)
@@ -2115,9 +2164,6 @@
         { label: '🔤 存放櫃位清冊', url: () => '/api/report/callno-catalog.pdf' + callnoQS() },
         { label: '📚 館藏清單', url: () => booksExportQS('/api/export/books') },
         { label: '📱 指令條碼名冊', url: () => '/api/report/command-codes.pdf' },
-        { label: '🏷️ 書籍財產條碼名冊 (QR)', url: () => '/api/report/inventory-qr.pdf' + qrDateQS() },
-        { label: '👶 全園學生條碼名冊 (QR)', url: () => '/api/report/members-qr.pdf' + qrDateQS() },
-        { label: '👩‍🏫 全園老師條碼名冊 (QR)', url: () => '/api/report/teachers-qr.pdf' + qrDateQS() },
         { label: '👥 成員清單', url: () => '/api/export/members' + membersExportQS() },
     ];
 
@@ -2141,11 +2187,8 @@
         { key: 'callno', label: '🔤 存放櫃位清冊', exportLabel: '🔤 存放櫃位清冊' },
         { key: 'booksExport', label: '📚 館藏清單', exportLabel: '📚 館藏清單' },
         { key: 'commands', label: '📱 指令條碼名冊', exportLabel: '📱 指令條碼名冊' },
-        { key: 'inventoryQr', label: '🏷️ 書籍財產條碼名冊 (QR)', exportLabel: '🏷️ 書籍財產條碼名冊 (QR)' },
-        { key: 'membersQr', label: '👶 全園學生條碼名冊 (QR)', exportLabel: '👶 全園學生條碼名冊 (QR)' },
-        { key: 'teachersQr', label: '👩‍🏫 全園老師條碼名冊 (QR)', exportLabel: '👩‍🏫 全園老師條碼名冊 (QR)' },
         { key: 'membersExport', label: '👥 成員清單', exportLabel: '👥 成員清單' },
-        { key: 'labels', label: '🏷️ 圖書標籤列印', section: 'tagReportSection' },
+        { key: 'labels', label: '🏷️ 標籤列印', section: 'tagReportSection' },
         { key: 'exportCenter', label: '📤 匯出中心（全部）', section: 'exportCenterSection' },
     ];
 
@@ -2155,9 +2198,6 @@
         '📚 圖書清冊': '同一個頁籤可切換「財產清冊」與「全圖名冊」兩種模式。',
         '🔤 存放櫃位清冊': '依存放櫃位排序的館藏清冊。',
         '📱 指令條碼名冊': '借書、還書、清除重來等系統指令條碼名冊。',
-        '🏷️ 書籍財產條碼名冊 (QR)': '每本書的財產編號 QR 條碼名冊。',
-        '👶 全園學生條碼名冊 (QR)': '全園學生帳號 QR 條碼名冊。',
-        '👩‍🏫 全園老師條碼名冊 (QR)': '全園老師帳號 QR 條碼名冊。',
         '📚 館藏清單': '依「館藏查詢」目前篩選條件匯出館藏清單。',
         '👥 成員清單': '全園成員清單（含帳號、班級與角色）。',
         '🔖 預約清單': '目前預約狀態清單。',
@@ -2227,9 +2267,6 @@
             case 'fullCatalog': return withJson('/api/report/full-catalog.pdf' + fullCatalogQS());
             case 'callno': return withJson('/api/report/callno-catalog.pdf' + callnoQS());
             case 'commands': return withJson('/api/report/command-codes.pdf');
-            case 'inventoryQr': return withJson('/api/report/inventory-qr.pdf' + qrDateQS());
-            case 'membersQr': return withJson('/api/report/members-qr.pdf' + qrDateQS());
-            case 'teachersQr': return withJson('/api/report/teachers-qr.pdf' + qrDateQS());
             case 'booksExport': return withJson(booksExportQS('/api/export/books'));
             case 'membersExport': return withJson('/api/export/members' + membersExportQS());
             case 'reservations': return withJson('/api/export/reservations' + reservationsQS());
@@ -2570,35 +2607,6 @@
         }
     }
 
-    function qrDateQS() {
-        const from = ((document.getElementById('qrCodeFrom') || {}).value || '').trim();
-        const to = ((document.getElementById('qrCodeTo') || {}).value || '').trim();
-        const qs = new URLSearchParams();
-        if (from) qs.set('codeFrom', from);
-        if (to) qs.set('codeTo', to);
-        const str = qs.toString();
-        return str ? ('?' + str) : '';
-    }
-
-    function ensureQrDateFilter() {
-        const row = document.getElementById('reportGenericQueryRow');
-        if (!row) return;
-        let box = document.getElementById('qrDateFilterBox');
-        if (!box) {
-            box = document.createElement('div');
-            box.id = 'qrDateFilterBox';
-            box.style.cssText = 'display:flex; gap:8px; flex-wrap:nowrap; align-items:center;';
-            box.innerHTML =
-                '<span style="color:#555; font-size:0.9rem;">編號範圍</span>' +
-                '<input id="qrCodeFrom" type="text" placeholder="起始編號" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:140px;">' +
-                '<span style="color:#555;">～</span>' +
-                '<input id="qrCodeTo" type="text" placeholder="結束編號" style="padding:8px; border:1px solid #ccc; border-radius:5px; width:140px;">' +
-                '<button type="button" onclick="runReportPreview()" style="padding:8px 16px; background:var(--secondary); color:white; border:none; border-radius:5px; flex:0 0 auto;">🔍 查詢</button>';
-            const btn = document.getElementById('reportGenericQueryBtn');
-            if (btn) row.insertBefore(box, btn); else row.appendChild(box);
-            if (btn) btn.style.display = 'none';
-        }
-    }
 
     function membersExportQS() {
         const cls = (document.getElementById('membersClassFilter') || {}).value || '';
@@ -2680,12 +2688,6 @@
         const callnoBox = document.getElementById('callnoFilterBox');
         if (callnoBox) callnoBox.style.display = (key === 'callno') ? 'flex' : 'none';
         if (key === 'callno') ensureCallnoFilter();
-        const qrBox = document.getElementById('qrDateFilterBox');
-        const genBtn = document.getElementById('reportGenericQueryBtn');
-        const isQr = ['inventoryQr','membersQr','teachersQr'].includes(key);
-        if (qrBox) qrBox.style.display = isQr ? 'flex' : 'none';
-        if (genBtn && isQr) genBtn.style.display = 'none';
-        if (isQr) ensureQrDateFilter();
         const membersBox = document.getElementById('membersFiltersBox');
         const genBtnMem = document.getElementById('reportGenericQueryBtn');
         if (membersBox) membersBox.style.display = (key === 'membersExport') ? 'flex' : 'none';
@@ -2696,7 +2698,7 @@
         if (key === 'reservations') ensureReservationsFilter();
         const genBtn2 = document.getElementById('reportGenericQueryBtn');
         if (genBtn2) {
-            const special = ['inventoryQr','membersQr','teachersQr','membersExport','fullCatalog','publisher','booksExport'];
+            const special = ['membersExport','fullCatalog','publisher','booksExport'];
             if (special.includes(key)) genBtn2.style.display = 'none';
             else genBtn2.style.display = '';
         }
@@ -2705,7 +2707,7 @@
         if (booksExportBox) booksExportBox.style.display = (key === 'booksExport') ? 'flex' : 'none';
         if (genBtnBe) {
             if (key === 'booksExport') genBtnBe.style.display = 'none';
-            else if (!['inventoryQr','membersQr','teachersQr','membersExport','fullCatalog','publisher','booksExport'].includes(key)) genBtnBe.style.display = '';
+            else if (!['membersExport','fullCatalog','publisher','booksExport'].includes(key)) genBtnBe.style.display = '';
         }
         if (key === 'booksExport') ensureBooksExportFilters();
         if (['bookCatalog', 'inventoryScrap', 'checkedOut', 'issues'].includes(key)) {
