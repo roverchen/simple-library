@@ -170,6 +170,54 @@ class ApiTestCase(unittest.TestCase):
         book = data.get("book") or data
         self.assertEqual(book.get("status"), "在館")
 
+    def test_return_by_book_barcode_only(self):
+        """還書只需掃書條碼：不送借閱人（或送錯成員）都記實際借閱人。"""
+        cookie = self.admin_cookie()
+        cls_name = server.DEFAULT_CLASSES[0]
+
+        status, data, _ = self.request(
+            "PUT", "/api/books/TEST-B101",
+            {"title": "只掃書還書測試", "publisher": "測試出版社"},
+            cookie=cookie,
+        )
+        self.assertEqual(status, 200, data)
+        status, data, _ = self.request(
+            "POST", "/api/members",
+            {"name": "測試小華", "className": cls_name},
+            cookie=cookie,
+        )
+        self.assertEqual(status, 200, data)
+
+        loan = {"barcode": "TEST-B101", "action": "借書",
+                "className": cls_name, "userName": "測試小華",
+                "memberType": "student"}
+        status, data, _ = self.request("POST", "/api/loan", loan, cookie=cookie)
+        self.assertEqual(status, 200, data)
+
+        # 只送書條碼還書，不送借閱人
+        status, data, _ = self.request(
+            "POST", "/api/loan",
+            {"barcode": "TEST-B101", "action": "還書"},
+            cookie=cookie,
+        )
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["book"]["status"], "在館")
+        self.assertEqual(data["log"]["userName"], "測試小華")
+        self.assertEqual(data["log"]["className"], cls_name)
+
+        # 前端欄位殘留操作者／上一位成員時，紀錄仍記實際借閱人
+        status, data, _ = self.request("POST", "/api/loan", loan, cookie=cookie)
+        self.assertEqual(status, 200, data)
+        status, data, _ = self.request(
+            "POST", "/api/loan",
+            {"barcode": "TEST-B101", "action": "還書",
+             "className": "", "userName": "操作者本人"},
+            cookie=cookie,
+        )
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["log"]["userName"], "測試小華")
+        self.assertEqual(data["log"]["className"], cls_name)
+
     def test_loan_validation_errors(self):
         cookie = self.admin_cookie()
 

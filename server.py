@@ -4504,7 +4504,9 @@ class Handler(SimpleHTTPRequestHandler):
             _aname = (_actor["name"] or _actor["username"] or "").strip()
             if action == "借書" and user_name and user_name == _aname:
                 _self_action = True
-            elif action == "還書" and (not user_name or user_name == _aname):
+            elif action == "還書":
+                # 還書只需掃書條碼，前端不需送借閱人；是否為自己的書
+                # 在下方以實際借閱人（loaned_to）核對
                 _self_action = True
         if not (_privileged or _has_loan_perm or _self_action):
             raise ApiError(403, "此帳號僅能為自己借還書／預約，或需開通「借還書」功能")
@@ -4586,17 +4588,21 @@ class Handler(SimpleHTTPRequestHandler):
             if action == "借書" and not user_name:
                 raise ApiError(400, "請先選擇借閱人")
 
-            # 還書時若未指定歸還人，以借閱人（loaned_to）為準
-            if action == "還書" and not user_name:
+            # 還書只需掃書條碼：歸還人一律以實際借閱人（loaned_to）為準，
+            # 忽略前端送來的成員（欄位預設帶入操作者本人，或殘留上一位借閱人）
+            if action == "還書":
                 user_name = (row["loaned_to"] or "").strip()
+                if user_name:
+                    class_name = (row["loan_class"] or "").strip() or class_name
             if action == "還書" and not user_name:
                 # 備援：從借閱紀錄找最後一位借閱人
                 log_row = conn.execute(
-                    "SELECT user_name FROM loan_logs WHERE barcode = ? AND action = '借書' ORDER BY id DESC LIMIT 1",
+                    "SELECT user_name, class_name FROM loan_logs WHERE barcode = ? AND action = '借書' ORDER BY id DESC LIMIT 1",
                     (barcode,),
                 ).fetchone()
                 if log_row and log_row["user_name"]:
                     user_name = log_row["user_name"].strip()
+                    class_name = (log_row["class_name"] or "").strip() or class_name
             if action == "還書" and not user_name:
                 raise ApiError(400, "無法判斷借閱人，請先選擇成員")
 
