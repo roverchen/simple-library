@@ -356,7 +356,7 @@
                 </select>
                 <input type="text" id="loanBarcodeInput" placeholder="條碼槍掃描或手動輸入條碼後按 Enter" autocomplete="off">
             </div>
-            <small style="color:#666;">條碼槍可連續掃描，掃完自動清空並準備下一本。選「📌 預約」時掃描只會建立預約；否則掃描會直接借書／還書。借書／預約若未指定成員，會自動以登入者本人辦理。不使用條碼槍時請改用下方相機按鈕。</small>
+            <small style="color:#666;">條碼槍可連續掃描，掃完自動清空並準備下一本。選「📌 預約」時掃描只會建立預約；否則掃描會直接借書／還書。借書／預約若未指定成員，會自動以登入者本人辦理；還書只需掃書條碼，不用選借閱人，系統會自動對應實際借閱人。不使用條碼槍時請改用下方相機按鈕。</small>
         </div>
         <div id="loanActionGrid" class="action-grid">
             <button onclick="startLoanScan()" class="btn-main btn-borrow" style="grid-column: span 2;">📷 開啟相機</button>
@@ -3219,6 +3219,8 @@
         const p = currentUser && currentUser.permissions ? currentUser.permissions : {};
         // 館藏查詢頁：只要有個人帳號（非共用管理員），即可為自己借還書／預約
         const canLoan = !!(p.canLoan) || (currentUser && !currentUser.isSharedAdmin);
+        // 可替他人還書：共用管理員／admin／root，或具「借還書」權限者
+        const canReturnForOthers = !!(p.canLoan) || !!(currentUser && (currentUser.isSharedAdmin || currentUser.role === 'admin' || currentUser.role === 'root'));
         const member = await ensureCurrentLoanMember();
         // 依狀態產生對應操作的 QR Code 內容
         let qrText = barcode;
@@ -3227,7 +3229,7 @@
             if (status === '在館') {
                 qrText = 'borrow:' + barcode;
                 actionHtml = '<button type="button" onclick="barcodeModalAction(\'' + escapeHtml(barcode) + '\',\'borrow\')" style="padding:8px 16px; background:var(--primary); color:white; border:none; border-radius:5px;">📤 借書</button>';
-            } else if (status === '借出' && loanedTo && member && loanedTo === member.userName) {
+            } else if (status === '借出' && (canReturnForOthers || (loanedTo && member && loanedTo === member.userName))) {
                 qrText = 'return:' + barcode;
                 actionHtml = '<button type="button" onclick="barcodeModalAction(\'' + escapeHtml(barcode) + '\',\'return\')" style="padding:8px 16px; background:var(--secondary); color:white; border:none; border-radius:5px;">📥 還書</button>';
             } else if (status === '借出') {
@@ -3289,8 +3291,9 @@
                 return;
             }
         }
-        const userName = currentLoanMember ? currentLoanMember.userName : '';
-        const className = currentLoanMember ? currentLoanMember.className : '';
+        // 還書只需掃書：不送成員，由伺服器以實際借閱人記錄歸還
+        const userName = mode === 'return' ? '' : (currentLoanMember ? currentLoanMember.userName : '');
+        const className = mode === 'return' ? '' : (currentLoanMember ? currentLoanMember.className : '');
         const memberType = currentLoanMember ? currentLoanMember.memberType : 'student';
         const action = mode === 'borrow' ? '借書' : (mode === 'return' ? '還書' : '預約');
         if (mode === 'reserve') {
@@ -3304,7 +3307,7 @@
             if (bookDatabase[barcode]) bookDatabase[barcode] = res.book;
             await runBookQuery();
             if (action === '借書') showScanStatus(`✅ 已借出《${res.book.title}》→ ${userName}`, 'ok');
-            else showScanStatus(`✅ 已歸還《${res.book.title}》`, 'ok');
+            else showScanStatus(`✅ 已歸還《${res.book.title}》${res.log && res.log.userName ? `（借閱人：${res.log.userName}）` : ''}`, 'ok');
         } catch (err) {
             showScanStatus(`❌ ${err.message}`, 'warn');
         }
@@ -4068,7 +4071,10 @@
             if (book) {
                 if (book.status === '在館') { mode = 'borrow'; }
                 else if (book.status === '借出') {
-                    if (currentLoanMember && book.loanedTo === currentLoanMember.userName) { mode = 'return'; }
+                    const p = currentUser && currentUser.permissions ? currentUser.permissions : {};
+                    const canReturnForOthers = !!(p.canLoan) || !!(currentUser && (currentUser.isSharedAdmin || currentUser.role === 'admin' || currentUser.role === 'root'));
+                    // 還書只需掃書：具借還書權限者直接還書，不必先找借閱人
+                    if (canReturnForOthers || (currentLoanMember && book.loanedTo === currentLoanMember.userName)) { mode = 'return'; }
                     else { mode = 'reserve'; }
                 }
             }
@@ -4249,8 +4255,10 @@
             return;
         }
 
-        const userName = currentLoanMember ? currentLoanMember.userName : '';
-        const className = currentLoanMember ? currentLoanMember.className : '';
+        // 還書只需掃書：不送成員，由伺服器以實際借閱人記錄歸還
+        const isReturn = mode === 'return';
+        const userName = isReturn ? '' : (currentLoanMember ? currentLoanMember.userName : '');
+        const className = isReturn ? '' : (currentLoanMember ? currentLoanMember.className : '');
         const memberType = currentLoanMember ? currentLoanMember.memberType : 'student';
 
         // 由伺服器端權威檢查借還狀態（避免前端快取過期導致誤判）；
@@ -4268,7 +4276,8 @@
                 showScanStatus(`✅ ${msg}`, 'ok');
                 recordScanResult(action, barcode, res.book.title, msg, true);
             } else {
-                const msg = `已歸還《${res.book.title}》`;
+                const returner = res.log && res.log.userName ? `（借閱人：${res.log.userName}）` : '';
+                const msg = `已歸還《${res.book.title}》${returner}`;
                 showScanStatus(`✅ ${msg}`, 'ok');
                 recordScanResult(action, barcode, res.book.title, msg, true);
                 (res.promoted || []).forEach(p => {
