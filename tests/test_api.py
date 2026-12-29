@@ -219,7 +219,7 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(data["log"]["className"], cls_name)
 
     def test_backup_time_default_and_inventory_subtotals(self):
-        """會議決議：備份時間預設 17:50；清冊附來源／書籍分類金額小計。"""
+        """會議決議：備份時間預設 17:50；清冊能分來源金額小計。"""
         cookie = self.admin_cookie()
 
         status, data, _ = self.request("GET", "/api/settings/backup", cookie=cookie)
@@ -247,17 +247,16 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(data["rows"][-1][0], "合計")
         tables = {t["title"]: t for t in data.get("extraTables", [])}
         self.assertIn("來源分類金額小計", tables)
-        self.assertIn("書籍分類金額小計", tables)
-        cat_rows = {r[0]: r for r in tables["書籍分類金額小計"]["rows"]}
-        self.assertEqual(cat_rows["A 語文與故事"][1:], ["2", "500"])
-        self.assertEqual(cat_rows["D 自然與科學"][1:], ["1", "500"])
+        self.assertNotIn("書籍分類金額小計", tables)
+        src_rows = {r[0]: r for r in tables["來源分類金額小計"]["rows"]}
+        self.assertEqual(src_rows["自購"][1:], ["3", "1,000"])
 
-        # 報廢清冊同樣有分類小計與最後總金額列
+        # 報廢清冊同樣能分來源小計，並有最後總金額列
         status, data, _ = self.request(
             "GET", "/api/report/inventory.pdf?kind=scrap&format=json", cookie=cookie)
         self.assertEqual(status, 200, data)
         titles = [t["title"] for t in data.get("extraTables", [])]
-        self.assertIn("書籍分類金額小計", titles)
+        self.assertIn("來源分類金額小計", titles)
         self.assertEqual(data["rows"][-1][0], "合計")
 
     def test_loan_validation_errors(self):

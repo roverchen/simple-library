@@ -3357,14 +3357,9 @@ class Handler(SimpleHTTPRequestHandler):
             raise ApiError(400, "清冊類型錯誤")
         title = "報廢清冊" if kind == "scrap" else "財產清冊"
         rows = self._inventory_rows(conn, query, kind)
-        category_names = {
-            r["code"]: r["name"]
-            for r in conn.execute("SELECT code, name FROM categories")
-        }
         table = []
         total_sum = 0
         source_totals = {}
-        category_totals = {}
         for r in rows:
             price = r["price"] or 0
             qty = r["quantity"] or 1
@@ -3378,18 +3373,11 @@ class Handler(SimpleHTTPRequestHandler):
             ]
             if kind == "scrap":
                 base.append(r["scrap_date"] or "")
-            # 不同類別的金額小計：來源分類與書籍分類各一份
-            # 書籍分類存的是代碼（如 A），小計標籤顯示「代碼 名稱」
-            cat_code = (r["category"] or "").strip()
-            cat_label = ("{} {}".format(cat_code, category_names[cat_code])
-                         if cat_code in category_names else (cat_code or "未分類"))
-            for totals, label in (
-                (source_totals, (r["source"] or "").strip() or "未分類"),
-                (category_totals, cat_label),
-            ):
-                entry = totals.setdefault(label, [0, 0])
-                entry[0] += 1
-                entry[1] += total_amount
+            # 依來源分金額小計（自購／捐贈／署補…）
+            source_label = (r["source"] or "").strip() or "未分類"
+            entry = source_totals.setdefault(source_label, [0, 0])
+            entry[0] += 1
+            entry[1] += total_amount
             table.append(base)
         # 最後一列標記總金額
         total_row = ["合計", "", "", "{:,}".format(total_sum), "", "", "", "", ""]
@@ -3419,7 +3407,6 @@ class Handler(SimpleHTTPRequestHandler):
                     "rows": sub_rows, "widths": [0.5, 0.2, 0.3]}
         extra_tables = [
             _subtotal_table("來源分類金額小計", "來源分類", source_totals),
-            _subtotal_table("書籍分類金額小計", "書籍分類", category_totals),
         ]
         self._send_table_export(
             self._export_format(query), title, meta,

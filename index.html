@@ -2029,7 +2029,7 @@
         }
         let extraTables = null;
         if (kind === 'all' || kind === 'scrap') {
-            // 不同類別的金額小計：來源分類與書籍分類各一份
+            // 依來源分金額小計（自購／捐贈／署補…）
             const subtotalTable = (title, labelCol, keyOf) => {
                 const totals = {};
                 rows.forEach(book => {
@@ -2046,11 +2046,6 @@
             };
             extraTables = [
                 subtotalTable('來源分類金額小計', '來源分類', book => book.source),
-                subtotalTable('書籍分類金額小計', '書籍分類', book => {
-                    const code = String(book.category || '').trim();
-                    const cat = (config.categories || []).find(c => c.code === code);
-                    return cat ? `${code} ${cat.name}` : code;
-                }),
             ];
         }
         const metaLines = [];
