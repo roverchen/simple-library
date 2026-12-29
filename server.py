@@ -778,13 +778,24 @@ def init_db(db_path):
                 ("admin_password", hash_password(DEFAULT_PASSWORD)),
             )
 
+        # 會議決議備份時間改為 17:50：舊預設 02:00 的既有安裝一次性遷移
+        # （只做一次；之後使用者自行改回 02:00 不會再被覆蓋）
+        if not conn.execute(
+            "SELECT 1 FROM settings WHERE key = 'backup_time_1750_migrated'"
+        ).fetchone():
+            conn.execute(
+                "UPDATE settings SET value = '17:50' WHERE key = 'backup_time' AND value = '02:00'"
+            )
+            conn.execute(
+                "INSERT OR IGNORE INTO settings (key, value) VALUES ('backup_time_1750_migrated', '1')"
+            )
         for key, val in (
             ("loan_limit_student", "3"),
             ("loan_limit_teacher", "90"),
             ("loan_days_student", "7"),
             ("loan_days_teacher", "180"),
             ("backup_dir", os.path.join("data", "backups")),
-            ("backup_time", "02:00"),
+            ("backup_time", "17:50"),
         ):
             conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
@@ -1105,7 +1116,7 @@ def auto_backup_worker():
         try:
             conn = connect()
             try:
-                backup_time = get_setting(conn, "backup_time", "02:00")
+                backup_time = get_setting(conn, "backup_time", "17:50")
                 last_date = get_setting(conn, "last_backup_date", "")
                 today = datetime.now().strftime("%Y%m%d")
                 now_hm = datetime.now().strftime("%H:%M")
@@ -3362,11 +3373,11 @@ class Handler(SimpleHTTPRequestHandler):
             ]
             if kind == "scrap":
                 base.append(r["scrap_date"] or "")
-            else:
-                source_label = (r["source"] or "").strip() or "未分類"
-                entry = source_totals.setdefault(source_label, [0, 0])
-                entry[0] += 1
-                entry[1] += total_amount
+            # 依來源分金額小計（自購／捐贈／署補…）
+            source_label = (r["source"] or "").strip() or "未分類"
+            entry = source_totals.setdefault(source_label, [0, 0])
+            entry[0] += 1
+            entry[1] += total_amount
             table.append(base)
         # 最後一列標記總金額
         total_row = ["合計", "", "", "{:,}".format(total_sum), "", "", "", "", ""]
@@ -3381,7 +3392,6 @@ class Handler(SimpleHTTPRequestHandler):
             "共 {} 筆".format(len(rows)),
             "總金額：{:,} 元".format(total_sum),
         ]
-        extra_tables = None
         if kind == "scrap":
             columns = ["財產編號", "書名", "出版社", "金額", "使用年限",
                        "書籍購入日期", "保管人", "確認", "盤點日期", "報廢日期"]
@@ -3390,14 +3400,14 @@ class Handler(SimpleHTTPRequestHandler):
             columns = ["財產編號", "書名", "出版社", "金額", "使用年限",
                        "書籍購入日期", "保管人", "確認", "盤點日期"]
             widths = [0.14, 0.22, 0.11, 0.09, 0.08, 0.12, 0.09, 0.08, 0.09]
-            sub_rows = [[src, str(v[0]), "{:,}".format(v[1])] for src, v in sorted(source_totals.items())]
+        def _subtotal_table(title, label_col, totals):
+            sub_rows = [[k, str(v[0]), "{:,}".format(v[1])] for k, v in sorted(totals.items())]
             sub_rows.append(["合計", str(len(rows)), "{:,}".format(total_sum)])
-            extra_tables = [{
-                "title": "來源分類金額小計",
-                "columns": ["來源分類", "筆數", "金額小計"],
-                "rows": sub_rows,
-                "widths": [0.5, 0.2, 0.3],
-            }]
+            return {"title": title, "columns": [label_col, "筆數", "金額小計"],
+                    "rows": sub_rows, "widths": [0.5, 0.2, 0.3]}
+        extra_tables = [
+            _subtotal_table("來源分類金額小計", "來源分類", source_totals),
+        ]
         self._send_table_export(
             self._export_format(query), title, meta,
             columns, table,
@@ -6432,7 +6442,7 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json({
             "backupDir": get_setting(conn, "backup_dir", os.path.join("data", "backups")),
             "backupCloudDir": get_setting(conn, "backup_cloud_dir", ""),
-            "backupTime": get_setting(conn, "backup_time", "02:00"),
+            "backupTime": get_setting(conn, "backup_time", "17:50"),
             "backupRetention": BACKUP_RETENTION,
         })
 
@@ -6450,7 +6460,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if hh < 0 or hh > 23 or mm < 0 or mm > 59:
                     raise ValueError()
             except (ValueError, AttributeError):
-                raise ApiError(400, "備份時間格式錯誤（請用 HH:MM，例如 02:00）")
+                raise ApiError(400, "備份時間格式錯誤（請用 HH:MM，例如 17:50）")
             backup_time = "{:02d}:{:02d}".format(hh, mm)
         conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('backup_dir', ?)", (backup_dir,))
         conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('backup_cloud_dir', ?)", (backup_cloud_dir,))
@@ -6458,7 +6468,7 @@ class Handler(SimpleHTTPRequestHandler):
             conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('backup_time', ?)", (backup_time,))
         self._audit(conn, token, "修改備份設定",
                     detail="本機目錄：{}，雲端目錄：{}，時間：{}".format(
-                        backup_dir or "(預設)", backup_cloud_dir or "(未設定)", backup_time or "(預設 02:00)"))
+                        backup_dir or "(預設)", backup_cloud_dir or "(未設定)", backup_time or "(預設 17:50)"))
         return self.send_json({"ok": True})
 
     def api_recovery_code_regenerate(self):

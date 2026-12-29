@@ -218,6 +218,47 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(data["log"]["userName"], "測試小華")
         self.assertEqual(data["log"]["className"], cls_name)
 
+    def test_backup_time_default_and_inventory_subtotals(self):
+        """會議決議：備份時間預設 17:50；清冊能分來源金額小計。"""
+        cookie = self.admin_cookie()
+
+        status, data, _ = self.request("GET", "/api/settings/backup", cookie=cookie)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data.get("backupTime"), "17:50")
+
+        for barcode, category, price in (
+            ("TEST-B201", "A", 300),
+            ("TEST-B202", "A", 200),
+            ("TEST-B203", "D", 500),
+        ):
+            status, data, _ = self.request(
+                "PUT", "/api/books/" + barcode,
+                {"title": "小計測試" + barcode, "category": category,
+                 "source": "自購", "price": price, "usefulLife": 5},
+                cookie=cookie,
+            )
+            self.assertEqual(status, 200, data)
+
+        status, data, _ = self.request(
+            "GET", "/api/report/inventory.pdf?kind=all&format=json", cookie=cookie)
+        self.assertEqual(status, 200, data)
+        # 最後一列標記總金額，使用年限欄位存在
+        self.assertIn("使用年限", data["columns"])
+        self.assertEqual(data["rows"][-1][0], "合計")
+        tables = {t["title"]: t for t in data.get("extraTables", [])}
+        self.assertIn("來源分類金額小計", tables)
+        self.assertNotIn("書籍分類金額小計", tables)
+        src_rows = {r[0]: r for r in tables["來源分類金額小計"]["rows"]}
+        self.assertEqual(src_rows["自購"][1:], ["3", "1,000"])
+
+        # 報廢清冊同樣能分來源小計，並有最後總金額列
+        status, data, _ = self.request(
+            "GET", "/api/report/inventory.pdf?kind=scrap&format=json", cookie=cookie)
+        self.assertEqual(status, 200, data)
+        titles = [t["title"] for t in data.get("extraTables", [])]
+        self.assertIn("來源分類金額小計", titles)
+        self.assertEqual(data["rows"][-1][0], "合計")
+
     def test_loan_validation_errors(self):
         cookie = self.admin_cookie()
 

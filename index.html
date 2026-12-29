@@ -2022,32 +2022,36 @@
             const total = Number(book.totalAmount != null ? book.totalAmount : (book.price || 0));
             return sum + (Number.isFinite(total) ? total : 0);
         }, 0);
-        const totalRow = ['合計', '', '', formatMoney(totalSum), '', '', '', '', ''];
-        if (kind === 'scrap') totalRow.push('');
-        dataRows.push(totalRow);
+        if (kind === 'all' || kind === 'scrap') {
+            const totalRow = ['合計', '', '', formatMoney(totalSum), '', '', '', '', ''];
+            if (kind === 'scrap') totalRow.push('');
+            dataRows.push(totalRow);
+        }
         let extraTables = null;
-        if (kind === 'all') {
-            const srcTotals = {};
-            rows.forEach(book => {
-                const src = String(book.source || '').trim() || '未分類';
-                const total = Number(book.totalAmount != null ? book.totalAmount : (book.price || 0));
-                const entry = srcTotals[src] || (srcTotals[src] = { count: 0, amount: 0 });
-                entry.count += 1;
-                entry.amount += Number.isFinite(total) ? total : 0;
-            });
-            const subRows = Object.keys(srcTotals).sort().map(src =>
-                [src, String(srcTotals[src].count), formatMoney(srcTotals[src].amount)]);
-            subRows.push(['合計', String(rows.length), formatMoney(totalSum)]);
-            extraTables = [{
-                title: '來源分類金額小計',
-                columns: ['來源分類', '筆數', '金額小計'],
-                rows: subRows,
-                widths: [0.5, 0.2, 0.3],
-            }];
+        if (kind === 'all' || kind === 'scrap') {
+            // 依來源分金額小計（自購／捐贈／署補…）
+            const subtotalTable = (title, labelCol, keyOf) => {
+                const totals = {};
+                rows.forEach(book => {
+                    const key = String(keyOf(book) || '').trim() || '未分類';
+                    const total = Number(book.totalAmount != null ? book.totalAmount : (book.price || 0));
+                    const entry = totals[key] || (totals[key] = { count: 0, amount: 0 });
+                    entry.count += 1;
+                    entry.amount += Number.isFinite(total) ? total : 0;
+                });
+                const subRows = Object.keys(totals).sort().map(k =>
+                    [k, String(totals[k].count), formatMoney(totals[k].amount)]);
+                subRows.push(['合計', String(rows.length), formatMoney(totalSum)]);
+                return { title, columns: [labelCol, '筆數', '金額小計'], rows: subRows, widths: [0.5, 0.2, 0.3] };
+            };
+            extraTables = [
+                subtotalTable('來源分類金額小計', '來源分類', book => book.source),
+            ];
         }
         const metaLines = [];
         if (kind === 'all' || kind === 'scrap') metaLines.push('來源分類：' + (invSource || '全部'));
-        metaLines.push('共 ' + rows.length + ' 筆', '總金額：' + formatMoney(totalSum) + ' 元');
+        metaLines.push('共 ' + rows.length + ' 筆');
+        if (kind === 'all' || kind === 'scrap') metaLines.push('總金額：' + formatMoney(totalSum) + ' 元');
         showPrintSheet(config.title, metaLines,
             config.columns, dataRows, config.widths, extraTables);
     }
